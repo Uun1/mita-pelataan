@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2N0Ichhhbd/24McG0MBxZed8x3YAVlARY/0MFxDdKoE=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.steamstatic.com; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-l4BfUEDryRCOctVJk/GgIzUgqsj1i4lUhXpuSSKzVBU=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.steamstatic.com; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mitä pelataan?</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -98,6 +98,13 @@ button.gi:hover{border-color:var(--c);border-left-color:var(--c)}
 .vcard .vwho{flex:1}
 .vcard button{width:100%;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:520px){.vcard{flex-direction:row;align-items:flex-start;gap:10px;padding:10px}.vcard .bimg{width:104px;border-radius:8px;flex:none}.vcard .vb{padding:0;gap:4px}.vcard .vn{font-size:16px}.vcard button{font-size:15px;padding:8px 10px}.thumb.tt{display:none}}
+.glink{color:inherit;text-decoration:none}
+.glink:hover,.glink:focus-visible{text-decoration:underline;text-underline-offset:3px}
+a.glink:has(.thumb){display:block;flex:none;border-radius:5px}
+a.linkcard{color:inherit;text-decoration:none;cursor:pointer}
+a.bcard.linkcard:hover{border-color:var(--hot)}a.bcard.linkcard:hover b{text-decoration:underline;text-underline-offset:3px}
+a.gi.linkcard:hover{border-color:var(--c)}
+.ext{font-size:13px;color:var(--mute);font-weight:500}
 .hlist{display:grid;gap:6px;margin:8px 0}
 .hrow{display:flex;align-items:center;gap:12px}
 .hrow b{font-size:15px}
@@ -389,6 +396,9 @@ function pkBox(ctx,ph){const st=pkState(ctx);
  return `<div class="pk"><input type="text" class="pkin" data-ctx="${ctx}" placeholder="${esc(ph)}" aria-label="${esc(ph)}" maxlength="100" autocomplete="off" value="${esc(st.q)}"><div class="pkres" id="pkr-${ctx}" aria-live="polite">${pkRes(ctx)}</div></div>`}
 function pkItem(ctx,id,extra){const im=gimg(id);return `<button class="pkrow" data-act="pkpick" data-ctx="${ctx}" data-id="${id}">${im?`<img src="${esc(im)}" alt="" loading="lazy">`:''}<span>${esc(gname(id))}${extra||''}</span></button>`}
 function pkRes(ctx){const st=pkState(ctx),q=st.q.trim();
+ if(ctx==='steamlink'){if(q.length<2)return '';if(st.steam===null)return '<div class="pkhead">Haetaan Steamista…</div>';if(st.err)return '<div class="pkhead">Steam-haku ei vastannut. Yritä hetken päästä uudelleen.</div>';
+  if(!st.steam.length)return '<div class="pkhead">Steamista ei löytynyt mitään tällä nimellä. Kokeile toista hakusanaa.</div>';
+  return '<div class="pkhead">Valitse oikea peli</div>'+st.steam.map(s=>{const ex=[...S.pelit.values()].find(g=>Number(g.steam_appid)===s.appid);return `<button class="pkrow" data-act="pksteam" data-ctx="${ctx}" data-app="${s.appid}">${imgOk(s.kuva)?`<img src="${esc(s.kuva)}" alt="" loading="lazy">`:''}<span>${esc(s.nimi)}${ex?` <small class="mute">(jo katalogissa nimellä ${esc(ex.nimi)})</small>`:''}</span></button>`}).join('')}
  if(st.manual)return `<div class="pkhead">Katalogissa on samannäköinen peli. Tarkoititko jotain näistä?</div>${st.manual.sim.map(id=>pkItem(ctx,id)).join('')}<button class="pkrow pkman" data-act="pkcreate" data-ctx="${ctx}">Ei, lisää uutena pelinä: <b>${esc(st.manual.name)}</b></button>`;
  if(!q)return '';
  let h=searchCat(q).map(id=>pkItem(ctx,id)).join('');
@@ -546,8 +556,8 @@ function openEditor(id){const k=myK(),ex=cleanGames(k&&k.games).find(g=>g.p===id
  U.edit={id,c:ex?ex.c:(ar&&CT[ar.c]?ar.c:null),own:ex?!!ex.own:false,wait:ex?!!ex.wait:null,a:ex&&ex.a&&typeof ex.a==='object'?cp(ex.a):{},quiz:false,inMap:!!ex};
  location.hash='#oma';render(true);requestAnimationFrame(()=>{const e=$('#editor');if(e)e.scrollIntoView({block:'start',behavior:'smooth'})})}
 function editorHtml(){const E=U.edit,s=suggest(E.a),chosen=E.c;
- const bn=bannerOf(E.id);
- let h=`<div class="editor" id="editor">${bn?`<img class="edbanner" src="${esc(bn.src)}" data-alt="${esc(bn.alt)}" alt="">`:''}<h3>${esc(gname(E.id))}</h3>${bn?`<p class="sm" style="margin:-4px 0 8px"><a href="https://store.steampowered.com/app/${bn.app}/" target="_blank" rel="noopener noreferrer">Avaa Steam-sivu: trailerit ja kuvat</a></p>`:''}<p class="sm" style="margin:0">Valitse taso suoraan, tai paina "En osaa päättää", niin fiiliskysely auttaa.</p>
+ const bn=bannerOf(E.id);wantHeader(bn);
+ let h=`<div class="editor" id="editor">${bn?`<img class="edbanner" src="${esc(bn.src)}" data-alt="${esc(bn.alt)}" data-app="${bn.app}" alt="">`:''}<h3>${esc(gname(E.id))}</h3>${bn?`<p class="sm" style="margin:-4px 0 8px"><a href="https://store.steampowered.com/app/${bn.app}/" target="_blank" rel="noopener noreferrer">Avaa Steam-sivu: trailerit ja kuvat</a></p>`:''}<p class="sm" style="margin:0">Valitse taso suoraan, tai paina "En osaa päättää", niin fiiliskysely auttaa.</p>
  <div class="lvl">${CATS.map(c=>`<button class="c-${c.k}" data-act="lvl" data-k="${c.k}" aria-pressed="${chosen===c.k}">${c.t}</button>`).join('')}<button data-act="quiz" aria-expanded="${E.quiz}">${E.quiz?'Piilota kysely':'En osaa päättää'}</button></div>`;
  if(E.quiz){const irr=irrList(E.a);
   h+=Q.map(q=>{const cur=E.a[q.id];return `<div class="q" id="b-${q.id}" ${q.id==='q4b'&&!irr.length?'hidden':''}><p>${q.t}</p><div class="opts">${q.o.map(([v,t])=>`<label><input type="${q.multi?'checkbox':'radio'}" name="${q.id}" value="${v}" ${q.multi?((cur||[]).includes(v)?'checked':''):(cur===v?'checked':'')}> ${t}</label>`).join('')}</div>${q.id==='q4a'?`<input type="text" id="q4o" placeholder="Muu, mikä?" maxlength="60" value="${esc(E.a.q4o||'')}" style="margin-top:8px;max-width:360px">`:''}</div>`}).join('');
@@ -561,14 +571,29 @@ function resHtml(){const s=suggest(U.edit.a);
  return `<div><b>Ehdotus:</b> <span class="chip c-${s.c}" style="min-height:32px">${CT[s.c].t}</span> <button class="linkbtn" data-act="lvl" data-k="${s.c}">Valitse tämä</button></div><ul>${s.why.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`}
 function gItem(g,c,editable){const im=gimg(g.p),nm=gname(g.p),m=[g.own?'':'ei omista',g.wait?'odottaa parempia aikoja':''].filter(Boolean);
  const inner=`${thumb(g.p)}<span class="gt"><span class="gn">${esc(nm)}</span>${m.length?`<span class="gm">${m.join(' · ')}</span>`:''}</span>`;
- return editable?`<button class="gi c-${c}" data-act="edit" data-drag="1" data-g="${g.p}" data-id="${g.p}">${inner}</button>`:`<div class="gi c-${c}" data-g="${g.p}">${inner}</div>`}
+ return editable?`<button class="gi c-${c}" data-act="edit" data-drag="1" data-g="${g.p}" data-id="${g.p}">${inner}</button>`:(steamUrl(g.p)?`<a class="gi c-${c} linkcard" data-g="${g.p}" ${LNK(steamUrl(g.p))}>${inner}</a>`:`<div class="gi c-${c}" data-g="${g.p}">${inner}</div>`)}
 function mapHtml(list,editable){
  return '<div class="map">'+CATS.map(c=>{const l=list.filter(g=>g.c===c.k).sort((a,b)=>gname(a.p).localeCompare(gname(b.p),'fi'));
   return `<div class="col c-${c.k}"${editable?` data-k="${c.k}"`:''}><h3>${c.t} <span class="cnum">${l.length||''}</span></h3><div class="glist">${l.map(g=>gItem(g,c.k,editable)).join('')||'<div class="empty">Ei pelejä</div>'}</div></div>`}).join('')+'</div>'}
 function thumb(id,cls){const im=gimg(id),nm=gname(id);return im?`<img class="thumb ${cls||''}" src="${esc(im)}" alt="" loading="lazy" draggable="false">`:`<span class="thumb noimg ${cls||''}" aria-hidden="true">${esc(nm.slice(0,1).toUpperCase())}</span>`}
-function bannerImg(id){const bn=bannerOf(id);if(bn)return `<img class="bimg" src="${esc(bn.src)}" data-alt="${esc(bn.alt)}" alt="" loading="lazy">`;const im=gimg(id);return im?`<img class="bimg" src="${esc(im)}" alt="" loading="lazy">`:`<span class="bimg bph" aria-hidden="true">${esc(gname(id).slice(0,1).toUpperCase())}</span>`}
-function bcard(id,sub,extra){return `<div class="bcard" data-g="${id}">${extra||''}${bannerImg(id)}<div class="bb"><b>${esc(gname(id))}</b>${sub?`<div class="sm mute">${sub}</div>`:''}</div></div>`}
-const bannerOf=id=>{const g=S.pelit.get(resolve(id));return g&&g.steam_appid!=null&&Number.isInteger(Number(g.steam_appid))?{app:Number(g.steam_appid),src:`https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${Number(g.steam_appid)}/header.jpg`,alt:`https://cdn.akamai.steamstatic.com/steam/apps/${Number(g.steam_appid)}/header.jpg`}:null};
+function bannerImg(id){const bn=bannerOf(id);if(bn){wantHeader(bn);return `<img class="bimg" src="${esc(bn.src)}" data-alt="${esc(bn.alt)}" data-app="${bn.app}" alt="" loading="lazy">`}const im=gimg(id);return im?`<img class="bimg" src="${esc(im)}" alt="" loading="lazy">`:`<span class="bimg bph" aria-hidden="true">${esc(gname(id).slice(0,1).toUpperCase())}</span>`}
+function steamUrl(id){const bn=bannerOf(id);return bn?`https://store.steampowered.com/app/${bn.app}/`:null}
+const LNK=u=>`href="${esc(u)}" target="_blank" rel="noopener noreferrer" title="Avaa Steam-sivu"`;
+function gLink(id,inner){const u=steamUrl(id);return u?`<a class="glink" ${LNK(u)}>${inner}</a>`:inner}
+function bcard(id,sub,extra){const u=steamUrl(id),tag=u?'a':'div';return `<${tag} class="bcard${u?' linkcard':''}" data-g="${id}"${u?' '+LNK(u):''}>${extra||''}${bannerImg(id)}<div class="bb"><b>${esc(gname(id))}${u?' <span class="ext" aria-hidden="true">↗</span>':''}</b>${sub?`<div class="sm mute">${sub}</div>`:''}</div></${tag}>`}
+const isHeader=u=>typeof u==='string'&&/\/header\.jpg(\?|$)/i.test(u);
+const bannerOf=id=>{const g=S.pelit.get(resolve(id));if(!g||g.steam_appid==null||!Number.isInteger(Number(g.steam_appid)))return null;const app=Number(g.steam_appid),k=imgOk(g.kuva)?g.kuva:null;
+ const known=isHeader(k)?k:(HEADERS.get(app)||null);
+ const list=uniq([known,`https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${app}/header.jpg`,k].filter(Boolean));
+ return {app,src:list[0],alt:list.slice(1).join('|'),known:!!known}};
+/* Steam-bannerit: uusien pelien bannerin osoite kysytään Steam-funktiolta, koska siinä on pelikohtainen tunniste */
+const HEADERS=new Map(),HPEND=new Map();
+function headerFor(app){if(HEADERS.has(app))return Promise.resolve(HEADERS.get(app));if(HPEND.has(app))return HPEND.get(app);
+ const pr=(async()=>{let u=null;try{const {data,error}=await sb.functions.invoke('steam-haku',{body:{appid:app}});if(!error&&data&&imgOk(data.kuva))u=data.kuva}catch(e){}
+  HEADERS.set(app,u);HPEND.delete(app);return u})();HPEND.set(app,pr);return pr}
+function wantHeader(bn){if(!bn||bn.known||HEADERS.has(bn.app)||HPEND.has(bn.app))return;
+ headerFor(bn.app).then(u=>{if(!u)return;for(const im of document.querySelectorAll(`img[data-app="${bn.app}"]`)){im.hidden=false;im.dataset.alt='';im.src=u}
+  if(S.admin){const gs=[...S.pelit.values()].filter(g=>Number(g.steam_appid)===bn.app&&!isHeader(g.kuva));for(const g of gs){sb.from('pelit').update({kuva:u}).eq('id',g.id).then(r=>{if(!r.error)g.kuva=u})}}})}
 function vOma(){const k=myK()||{},mine=games(S.uid),inMap=new Set(mine.map(g=>g.p));
  let h='<h2>Oma kartta</h2>';
  h+=k.nick&&!U.editNick?`<p class="sm" style="margin:0 0 6px">Nimimerkki: <b>${esc(k.nick)}</b> <button class="linkbtn" data-act="editnick">Muuta</button></p>`
@@ -603,7 +628,7 @@ function vPorukka(){
   return {p,r,sc,own,int,all:r.length===ppl.length&&int===ppl.length}}).sort((a,b)=>(b.sc-a.sc)||gname(a.p).localeCompare(gname(b.p),'fi'));
  const top=rows.filter(r=>r.int>=2).slice(0,3);
  const rh=rows.map(r=>{const tags=[];if(r.all)tags.push('<span class="badge good">Kaikille käy</span>');if(r.int>=2&&r.own<r.int)tags.push('<span class="badge">Yhteisostoehdokas</span>');
-  return `<div class="row"><div class="rg" data-g="${r.p}">${thumb(r.p,'rt')}<div><div class="g">${esc(gname(r.p))}</div><div class="sm mute">Omistaa ${r.own}/${r.r.length} · arvioinut ${r.r.length}/${ppl.length}</div></div></div><div><div class="stack" aria-hidden="true">${CATS.map(c=>{const n=r.r.filter(x=>x.c===c.k).length;return n?`<span class="c-${c.k}" style="flex:${n}"></span>`:''}).join('')}</div><div class="grps">${CATS.map(c=>{const ns=r.r.filter(x=>x.c===c.k);return ns.length?`<span class="grp c-${c.k}"><i></i><span><b>${c.t}:</b> ${ns.map(x=>esc(nick(x.u))).join(', ')}</span></span>`:''}).join('')}</div></div><div class="tags">${tags.join('')}</div></div>`}).join('');
+  return `<div class="row"><div class="rg" data-g="${r.p}">${gLink(r.p,thumb(r.p,'rt'))}<div><div class="g">${gLink(r.p,esc(gname(r.p)))}</div><div class="sm mute">Omistaa ${r.own}/${r.r.length} · arvioinut ${r.r.length}/${ppl.length}</div></div></div><div><div class="stack" aria-hidden="true">${CATS.map(c=>{const n=r.r.filter(x=>x.c===c.k).length;return n?`<span class="c-${c.k}" style="flex:${n}"></span>`:''}).join('')}</div><div class="grps">${CATS.map(c=>{const ns=r.r.filter(x=>x.c===c.k);return ns.length?`<span class="grp c-${c.k}"><i></i><span><b>${c.t}:</b> ${ns.map(x=>esc(nick(x.u))).join(', ')}</span></span>`:''}).join('')}</div></div><div class="tags">${tags.join('')}</div></div>`}).join('');
  if(!U.viewPerson||!people.includes(U.viewPerson))U.viewPerson=people[0]||null;
  return `<h2>Porukan kartta</h2><label class="check"><input type="checkbox" id="gf" ${gf?'checked':''}> Vain tänään paikalla olevat (${nHere})</label>
  ${ppl.length?`<p style="margin:6px 0 0;font-weight:500">Parhaat ehdokkaat</p><div class="bcards">${top.length?top.map((r,i)=>bcard(r.p,`${r.int}/${ppl.length} kiinnostuu · omistaa ${r.own}/${r.r.length}`,`<span class="rank">${i+1}</span>`)).join(''):'<span class="mute sm">Ei vielä peliä, joka kiinnostaisi ainakin kahta.</span>'}</div><p class="sm mute">Järjestys tulee kaikkien tasoista: "Innostaa nyt" nostaa peliä eniten ja "Ei kiinnosta" laskee sitä. Parhaissa ehdokkaissa peli kiinnostaa ainakin kahta.</p>${rh}`
@@ -626,7 +651,7 @@ function vHistoria(){const il=[...S.illat].sort((a,b)=>b.paiva.localeCompare(a.p
   for(const g of uniq((i.ehdotukset||[]).map(resolve)))if(!played.has(g))get(g).prop++}
  const sr=[...st].sort((a,b)=>b[1].n-a[1].n||b[1].prop-a[1].prop||gname(a[0]).localeCompare(gname(b[0]),'fi'));
  h+='<h2>Pelit viimeisen 3 kuukauden ajalta</h2>';
- h+=sr.length?`<div class="tblwrap"><table class="st"><thead><tr><th>Peli</th><th class="n">Pelattu</th><th>Viimeksi</th><th class="n">Ehdotettu, ei pelattu</th></tr></thead><tbody>${sr.map(([g,s])=>`<tr><td><span class="tg" data-g="${g}">${thumb(g,'tt')}${esc(gname(g))}</span></td><td class="n">${s.n}</td><td>${s.last?fmtDY(s.last):'–'}</td><td class="n">${s.prop}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mute">Ei vielä tietoja.</p>';
+ h+=sr.length?`<div class="tblwrap"><table class="st"><thead><tr><th>Peli</th><th class="n">Pelattu</th><th>Viimeksi</th><th class="n">Ehdotettu, ei pelattu</th></tr></thead><tbody>${sr.map(([g,s])=>`<tr><td><span class="tg" data-g="${g}">${gLink(g,thumb(g,'tt'))}${gLink(g,esc(gname(g)))}</span></td><td class="n">${s.n}</td><td>${s.last?fmtDY(s.last):'–'}</td><td class="n">${s.prop}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mute">Ei vielä tietoja.</p>';
  const fg=forgotten();
  h+=`<h2>Unohdetut suosikit</h2><p class="sm mute" style="margin-top:-4px">Pelit, jotka ovat ainakin kahden kartalla "innostaa nyt" -tasolla mutta joita ei ole pelattu 3 kuukauteen.</p>`;
  h+=fg.length?`<div class="bcards">${fg.map(f=>bcard(f.g,`${f.n} innostuu nyt · ${f.last?'viimeksi '+fmtDY(f.last):'ei pelattu'}`)).join('')}</div>`:'<p class="mute">Ei unohdettuja suosikkeja.</p>';
@@ -642,7 +667,7 @@ function vHistoria(){const il=[...S.illat].sort((a,b)=>b.paiva.localeCompare(a.p
  return h}
 function eveHtml(i,played,editable){const prop=uniq((i.ehdotukset||[]).map(resolve)),extra=prop.filter(g=>!played.has(g));
  let h=`<article class="ev ${i.pelattu?'':'dim'}"><div class="evh"><b>${fmtD(i.paiva)}${editable?'':' '+parseD(i.paiva).getFullYear()}</b>${i.pelattu?'':'<span class="badge">Ei pelattu</span>'}<span class="sm mute">${i.valitsija?'Valitsija '+esc(nick(i.valitsija)):'Ei valitsijaa'}</span></div>`;
- if(i.pelattu&&played.size)h+=`<div class="hlist">${[...played].map(([g,us])=>`<div class="hrow" data-g="${g}">${thumb(g)}<div><b>${esc(gname(g))}</b><div class="sm mute">${us.map(u=>esc(nick(u))).join(', ')}</div></div></div>`).join('')}</div>`;
+ if(i.pelattu&&played.size)h+=`<div class="hlist">${[...played].map(([g,us])=>`<div class="hrow" data-g="${g}">${gLink(g,thumb(g))}<div><b>${gLink(g,esc(gname(g)))}</b><div class="sm mute">${us.map(u=>esc(nick(u))).join(', ')}</div></div></div>`).join('')}</div>`;
  if(prop.length&&(extra.length||!i.pelattu))h+=`<div class="sm mute">${i.pelattu?'Ehdotettiin myös':'Ehdotettiin'}: ${(i.pelattu?extra:prop).map(g=>esc(gname(g))).join(', ')}</div>`;
  if(editable&&i.pelattu){const open=U.histEdit===i.id;h+=`<button class="linkbtn" data-act="histedit" data-id="${i.id}">${open?'Valmis':S.admin?'Korjaa merkintöjä':'Korjaa merkintäsi'}</button>`;if(open)h+=histEditor(i,played,prop)}
  return h+'</article>'}
@@ -669,7 +694,8 @@ function vYllapito(){if(!S.admin)return '<p class="mute">Vain ylläpitäjälle.<
 function catList(){const q=norm(U.catQ);
  const live=[...S.pelit.values()].filter(g=>g.yhdistetty_id==null&&(!q||namesOf(g).some(n=>norm(n).includes(q)))).sort((a,b)=>a.nimi.localeCompare(b.nimi,'fi'));
  const merged=[...S.pelit.values()].filter(g=>g.yhdistetty_id!=null&&(!q||namesOf(g).some(n=>norm(n).includes(q))));
- let h=live.map(g=>{const im=imgOk(g.kuva)?g.kuva:null;let r=`<div class="catrow">${im?`<img src="${esc(im)}" alt="">`:''}<div class="g">${esc(g.nimi)}${g.aliakset&&g.aliakset.length?`<div class="sm mute">Lempinimet: ${g.aliakset.map(esc).join(', ')}</div>`:''}${g.steam_appid!=null?`<div class="sm mute">Steam ${esc(g.steam_appid)}</div>`:'<div class="sm mute">Lisätty käsin</div>'}</div><button data-act="catedit" data-id="${g.id}">Muokkaa</button><button data-act="mergestart" data-id="${g.id}">Yhdistä toiseen</button>`;
+ let h=live.map(g=>{const im=imgOk(g.kuva)?g.kuva:null;let r=`<div class="catrow">${im?`<img src="${esc(im)}" alt="">`:''}<div class="g">${esc(g.nimi)}${g.aliakset&&g.aliakset.length?`<div class="sm mute">Lempinimet: ${g.aliakset.map(esc).join(', ')}</div>`:''}${g.steam_appid!=null?`<div class="sm mute">Steam ${esc(g.steam_appid)}</div>`:'<div class="sm mute">Lisätty käsin</div>'}</div><button data-act="catedit" data-id="${g.id}">Muokkaa</button><button data-act="mergestart" data-id="${g.id}">Yhdistä toiseen</button>${g.steam_appid==null?`<button data-act="slstart" data-id="${g.id}">Liitä Steamiin</button>`:''}`;
+  if(U.steamLinkFor===g.id)r+=`<div class="catform"><p class="sm" style="margin:0">Hae <b>${esc(g.nimi)}</b> Steamista. Liittämisen jälkeen pelillä on kuvat ja Steam-linkki.</p>${pkBox('steamlink','Pelin nimi Steamissä')}<div class="btns" style="margin:0"><button data-act="slcancel">Peruuta</button></div></div>`;
   if(U.catEdit===g.id)r+=`<div class="catform"><label class="sm">Nimi<input type="text" id="ce-nimi" maxlength="100" value="${esc(g.nimi)}"></label><label class="sm">Lempinimet pilkulla erotettuna<input type="text" id="ce-al" maxlength="300" value="${esc((g.aliakset||[]).join(', '))}"></label><div class="btns" style="margin:0"><button class="pri" data-act="catsave" data-id="${g.id}">Tallenna</button><button data-act="catcancel">Peruuta</button></div></div>`;
   if(U.mergeFrom===g.id){r+=`<div class="catform"><p class="sm" style="margin:0">Yhdistä <b>${esc(g.nimi)}</b> peliin:</p>${U.mergeTo!=null?`<p style="margin:0"><b>${esc(gname(U.mergeTo))}</b> <button class="linkbtn" data-act="mergeclear">Vaihda</button></p><div class="btns" style="margin:0"><button class="pri" data-act="mergedo" data-id="${g.id}">Yhdistä</button><button data-act="mergecancel">Peruuta</button></div>`:pkBox('merge','Hae peli, johon tämä yhdistetään')+'<div class="btns" style="margin:0"><button data-act="mergecancel">Peruuta</button></div>'}</div>`}
   return r+'</div>'}).join('')||'<p class="mute">Ei pelejä.</p>';
@@ -699,7 +725,7 @@ let HV=null;
 function hoverHide(){if(HV){clearTimeout(HV.t);HV=null}const h=$('#hover');if(h&&!h.hidden){h.hidden=true;h.innerHTML=''}}
 function hoverShow(el){const id=resolve(Number(el.dataset.g)),g=S.pelit.get(id);if(!g||!document.contains(el))return;const h=$('#hover'),bn=bannerOf(id);
  const lv=CATS.map(c=>{const us=[...S.kartat.keys()].filter(u=>isActive(u)&&lvlOf(u,id)===c.k).sort((a,b)=>nick(a).localeCompare(nick(b),'fi'));return us.length?`<span class="grp c-${c.k}"><i></i><span><b>${c.t}:</b> ${us.map(u=>esc(nick(u))).join(', ')}</span></span>`:''}).join('');
- h.innerHTML=`${bn?`<img class="hvimg" src="${esc(bn.src)}" data-alt="${esc(bn.alt)}" alt="">`:''}<div class="hvb"><b>${esc(g.nimi)}</b>${lv?`<div class="grps hvlv">${lv}</div>`:''}${bn?'':'<div class="sm mute">Ei Steamissä</div>'}</div>`;
+ wantHeader(bn);h.innerHTML=`${bn?`<img class="hvimg" src="${esc(bn.src)}" data-alt="${esc(bn.alt)}" data-app="${bn.app}" alt="">`:''}<div class="hvb"><b>${esc(g.nimi)}</b>${lv?`<div class="grps hvlv">${lv}</div>`:''}${bn?'':'<div class="sm mute">Ei Steamissä</div>'}</div>`;
  h.hidden=false;const r=el.getBoundingClientRect(),w=h.offsetWidth,hh=h.offsetHeight,W=innerWidth,Hh=innerHeight;
  let x=r.right+12;if(x+w>W-8)x=r.left-12-w;if(x<8)x=Math.min(Math.max(8,r.left),W-w-8);
  let y=r.top+r.height/2-hh/2;if(x>=r.left&&x<r.right){y=r.bottom+8;if(y+hh>Hh-8)y=r.top-8-hh}y=Math.min(Math.max(8,y),Hh-hh-8);
@@ -709,7 +735,7 @@ document.addEventListener('pointerover',e=>{if(e.pointerType!=='mouse'||DRAG)ret
 document.addEventListener('pointerout',e=>{if(!HV)return;const to=e.relatedTarget;if(to&&HV.el.contains(to))return;if(e.target.closest('[data-g]')===HV.el)hoverHide()});
 document.addEventListener('pointerdown',hoverHide,true);
 addEventListener('scroll',hoverHide,{passive:true});
-document.addEventListener('error',e=>{const t=e.target;if(t&&t.tagName==='IMG'){if(t.dataset.alt&&t.src!==t.dataset.alt){t.src=t.dataset.alt;t.removeAttribute('data-alt')}else t.hidden=true}},true);
+document.addEventListener('error',e=>{const t=e.target;if(t&&t.tagName==='IMG'){const a=(t.dataset.alt||'').split('|').filter(Boolean);if(a.length){t.dataset.alt=a.slice(1).join('|');t.src=a[0]}else t.hidden=true}},true);
 
 /* ---------- raahaus kartassa ---------- */
 let DRAG=null,PRESS=null,suppressClick=false;
@@ -776,7 +802,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   undoend:()=>run(async()=>{ok(await sb.rpc('peru_paatos'));await Promise.all([loadT('jono'),loadT('kartat'),loadHist()]);render(true);toast('Edellinen ilta palautettiin.')}),
   pkpick:()=>run(()=>choose(b.dataset.ctx,id)),
   pksteam:()=>run(async()=>{const ctx=b.dataset.ctx,st=pkState(ctx),s=(st.steam||[]).find(x=>x.appid===Number(b.dataset.app));if(!s)return;
-   const gid=await createGame({nimi:s.nimi,steam_appid:s.appid,kuva:s.kuva});await choose(ctx,gid)}),
+   if(ctx==='steamlink'){const tid=U.steamLinkFor,tg=S.pelit.get(tid);if(!tg)return;const ex=[...S.pelit.values()].find(g=>Number(g.steam_appid)===s.appid);
+    if(ex){toast(`Tämä Steam-peli on jo katalogissa nimellä ${ex.nimi}. Yhdistä pelit "Yhdistä toiseen" -napilla.`);return}
+    const hk=await Promise.race([headerFor(s.appid),new Promise(r=>setTimeout(()=>r(null),4000))]);ok(await sb.from('pelit').update({steam_appid:s.appid,kuva:hk||s.kuva}).eq('id',tid));U.steamLinkFor=null;PK.steamlink=undefined;await loadT('pelit');render(true);toast(`${tg.nimi} liitettiin Steamiin. Nimen voi vaihtaa Muokkaa-napista.`);return}
+   const hk=await Promise.race([headerFor(s.appid),new Promise(r=>setTimeout(()=>r(null),4000))]);const gid=await createGame({nimi:s.nimi,steam_appid:s.appid,kuva:hk||s.kuva});await choose(ctx,gid)}),
   pkmanual:()=>{const ctx=b.dataset.ctx,st=pkState(ctx),name=st.q.trim().slice(0,100).trim();if(!name)return;const sim=similar(name);
    if(sim.length){st.manual={name,sim};pkUpd(ctx)}else run(async()=>{await choose(ctx,await createGame({nimi:name}))})},
   pkcreate:()=>run(async()=>{const ctx=b.dataset.ctx,st=pkState(ctx);if(!st.manual)return;await choose(ctx,await createGame({nimi:st.manual.name}))}),
@@ -803,6 +832,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
    const r=await sb.from('pelit').update({nimi,aliakset:al}).eq('id',id);if(r.error){toast(r.error.code==='23505'?'Samanniminen peli on jo katalogissa. Yhdistä pelit mieluummin.':errMsg(r.error));return}
    U.catEdit=null;await loadT('pelit');render(true);toast('Peli tallennettu.')}),
   mergestart:()=>{U.mergeFrom=U.mergeFrom===id?null:id;U.mergeTo=null;U.catEdit=null;PK.merge=undefined;render(true)},
+  slstart:()=>{U.steamLinkFor=U.steamLinkFor===id?null:id;U.catEdit=null;U.mergeFrom=null;const g=S.pelit.get(id);if(U.steamLinkFor&&g){PK.steamlink={q:g.nimi,steam:null,err:false,seq:1,manual:null};steamSearch('steamlink',1)}render(true)},
+  slcancel:()=>{U.steamLinkFor=null;PK.steamlink=undefined;render(true)},
   mergeclear:()=>{U.mergeTo=null;render(true)},
   mergecancel:()=>{U.mergeFrom=null;U.mergeTo=null;render(true)},
   mergedo:()=>run(async()=>{const from=id,to=resolve(U.mergeTo);if(to===from||resolve(to)===from){toast('Peliä ei voi yhdistää itseensä.');return}
