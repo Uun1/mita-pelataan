@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LYQsOUsd74M7iVb52YzFK3J2bHSjXjw0t+QB6ebIWkw=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.steamstatic.com; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-9rz/88a32NaZC8v5wp4dpMstrc27fT/HZa83tSgwhcQ=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.steamstatic.com; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mitä pelataan?</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -83,6 +83,10 @@ main{padding-bottom:60px}
 @media(max-width:820px){.col{min-height:0}}
 .col h3{font-size:15px;font-weight:700;margin:0 0 10px}
 .empty{font-size:14px;color:var(--mute)}
+[data-drag]{cursor:grab;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+[data-drag].dragging{opacity:.35}
+.ghostdrag{position:fixed;z-index:20;margin:0;pointer-events:none;cursor:grabbing;box-shadow:0 8px 24px rgba(0,0,0,.35);transform:rotate(-2deg)}
+.col.drop{outline:3px dashed var(--c);outline-offset:2px;background:color-mix(in srgb,var(--c) 12%,var(--soft))}
 .quick{margin:6px 0 14px}.quick p{margin:8px 0 6px;font-size:14px;color:var(--mute)}
 .editor{border:2px solid var(--ink);border-radius:16px;padding:18px;margin:16px 0 24px}
 .editor h3{margin:0 0 10px;font-size:22px}
@@ -390,7 +394,7 @@ function showApp(){$('#gate').hidden=true;$('#nav').hidden=false;$('#tonight').h
 
 function render(force){if(!S.ready)return;renderHeader();
  for(const v of VIEWS){const el=$('#v-'+v);if(!force&&busy(el)){dirty.add(v);continue}dirty.delete(v);el.innerHTML=VF[v]()}}
-function busy(el){const a=document.activeElement;return !!(a&&el.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=='checkbox')}
+function busy(el){if(DRAG&&el.id==='v-oma')return true;const a=document.activeElement;return !!(a&&el.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=='checkbox')}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(!dirty.size||!S.ready)return;for(const v of [...dirty]){const el=$('#v-'+v);if(!busy(el)){dirty.delete(v);el.innerHTML=VF[v]()}}},0));
 
 function renderHeader(){
@@ -515,8 +519,8 @@ function resHtml(){const s=suggest(U.edit.a);
 function mapHtml(list,editable){
  return '<div class="map">'+CATS.map(c=>{const l=list.filter(g=>g.c===c.k).sort((a,b)=>gname(a.p).localeCompare(gname(b.p),'fi'));
   const chips=l.map(g=>{const m=(g.own?'':'<small>ei omista</small>')+(g.wait?'<small>odottaa parempia aikoja</small>':'');
-   return editable?`<button class="chip c-${c.k}" data-act="edit" data-id="${g.p}">${esc(gname(g.p))}${m}</button>`:`<span class="chip c-${c.k}">${esc(gname(g.p))}${m}</span>`}).join('');
-  return `<div class="col c-${c.k}"><h3>${c.t}</h3>${chips||'<div class="empty">Ei pelejä</div>'}</div>`}).join('')+'</div>'}
+   return editable?`<button class="chip c-${c.k}" data-act="edit" data-drag="1" data-id="${g.p}">${esc(gname(g.p))}${m}</button>`:`<span class="chip c-${c.k}">${esc(gname(g.p))}${m}</span>`}).join('');
+  return `<div class="col c-${c.k}"${editable?` data-k="${c.k}"`:''}><h3>${c.t}</h3>${chips||'<div class="empty">Ei pelejä</div>'}</div>`}).join('')+'</div>'}
 function vOma(){const k=myK()||{},mine=games(S.uid),inMap=new Set(mine.map(g=>g.p));
  let h='<h2>Oma kartta</h2>';
  h+=k.nick&&!U.editNick?`<p class="sm" style="margin:0 0 6px">Nimimerkki: <b>${esc(k.nick)}</b> <button class="linkbtn" data-act="editnick">Muuta</button></p>`
@@ -536,7 +540,7 @@ function vOma(){const k=myK()||{},mine=games(S.uid),inMap=new Set(mine.map(g=>g.
   if(oth.length)h+=`<p>Muiden kartoilla</p>${oth.map(([g,n])=>`<button class="chip ghost c-ok" data-act="quick" data-id="${g}">${esc(gname(g))} <small>${n}</small></button>`).join('')}`;
   h+='</div>'}
  if(U.edit)h+=editorHtml();
- h+=mine.length?'<p class="sm mute">Napauta peliä muuttaaksesi sen tasoa tai poistaaksesi sen.</p>':'<p class="mute">Kartta on tyhjä. Kartta on vapaaehtoinen, mutta sen avulla porukka näkee, mitkä pelit sopivat kaikille.</p>';
+ h+=mine.length?'<p class="sm mute">Raahaa peli toiseen laatikkoon vaihtaaksesi sen tasoa. Puhelimella pidä sormea hetki pelin päällä ja raahaa sitten. Napauttamalla voit myös muokata peliä tai poistaa sen.</p>':'<p class="mute">Kartta on tyhjä. Kartta on vapaaehtoinen, mutta sen avulla porukka näkee, mitkä pelit sopivat kaikille.</p>';
  h+=mapHtml(mine,true);
  h+=`<div class="btns"><button data-act="copy">Kopioi kartta Discordiin</button></div>${U.copyText?`<textarea readonly>${esc(U.copyText)}</textarea>`:''}`;
  return h}
@@ -639,6 +643,39 @@ async function saveNick(v){v=String(v||'').trim().slice(0,24).trim();if(!v){toas
  const r=await sb.from('kartat').update({nick:v}).eq('user_id',S.uid);
  if(r.error){toast(r.error.code==='23505'?'Tämä nimimerkki on jo jonkun toisen käytössä.':errMsg(r.error));return}
  U.editNick=false;await loadT('kartat');render(true);toast('Nimimerkki tallennettu.')}
+
+
+/* ---------- raahaus kartassa ---------- */
+let DRAG=null,PRESS=null,suppressClick=false;
+function dragColAt(x,y){const el=document.elementFromPoint(x,y);return el&&el.closest('#v-oma .col[data-k]')}
+function dragStart(){const P=PRESS;PRESS=null;if(!P)return;
+ const r=P.el.getBoundingClientRect(),ghost=P.el.cloneNode(true);
+ ghost.classList.add('ghostdrag');ghost.removeAttribute('data-act');ghost.style.width=r.width+'px';ghost.style.left=r.left+'px';ghost.style.top=r.top+'px';
+ document.body.appendChild(ghost);P.el.classList.add('dragging');
+ DRAG={id:Number(P.el.dataset.id),el:P.el,ghost,dx:P.x-r.left,dy:P.y-r.top,from:P.el.closest('.col').dataset.k,over:null,pid:P.pid};
+ if(navigator.vibrate&&P.touch)try{navigator.vibrate(15)}catch(e){}}
+function dragMove(x,y){const D=DRAG;D.ghost.style.left=(x-D.dx)+'px';D.ghost.style.top=(y-D.dy)+'px';
+ const c=dragColAt(x,y);if(c!==D.over){if(D.over)D.over.classList.remove('drop');D.over=c;if(c&&c.dataset.k!==D.from)c.classList.add('drop')}}
+function dragEnd(x,y,cancel){const D=DRAG;DRAG=null;if(!D)return;D.ghost.remove();D.el.classList.remove('dragging');if(D.over)D.over.classList.remove('drop');
+ suppressClick=true;setTimeout(()=>{suppressClick=false},400);
+ const c=cancel?null:dragColAt(x,y),to=c&&c.dataset.k;
+ if(!to||to===D.from||!CT[to]){render(true);return}
+ const list=cleanGames(myK().games),g=list.find(y=>y.p===D.id);if(!g){render(true);return}
+ g.c=to;const k=myK();k.games=list;render(true);
+ run(async()=>{try{await saveGames(list,[]);toast(`${gname(D.id)}: ${CT[to].t}`)}finally{render(true)}})}
+document.addEventListener('pointerdown',e=>{const el=e.target.closest('[data-drag]');if(!el||!S.ready||DRAG||e.button>0)return;
+ const touch=e.pointerType!=='mouse';PRESS={el,x:e.clientX,y:e.clientY,pid:e.pointerId,touch,timer:touch?setTimeout(()=>{if(PRESS&&PRESS.el===el)dragStart()},350):null}});
+document.addEventListener('pointermove',e=>{
+ if(DRAG){if(e.pointerId!==DRAG.pid)return;e.preventDefault();dragMove(e.clientX,e.clientY);return}
+ const P=PRESS;if(!P||e.pointerId!==P.pid)return;const far=Math.hypot(e.clientX-P.x,e.clientY-P.y)>6;
+ if(!far)return;if(P.touch){clearTimeout(P.timer);PRESS=null;return}
+ dragStart();if(DRAG)dragMove(e.clientX,e.clientY)});
+document.addEventListener('pointerup',e=>{if(PRESS&&PRESS.pid===e.pointerId){clearTimeout(PRESS.timer);PRESS=null}if(DRAG&&e.pointerId===DRAG.pid)dragEnd(e.clientX,e.clientY,false)});
+document.addEventListener('pointercancel',e=>{if(PRESS){clearTimeout(PRESS.timer);PRESS=null}if(DRAG)dragEnd(0,0,true)});
+document.addEventListener('touchmove',e=>{if(DRAG)e.preventDefault()},{passive:false});
+document.addEventListener('contextmenu',e=>{if(DRAG||(PRESS&&PRESS.touch))e.preventDefault()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&DRAG)dragEnd(0,0,true)});
+document.addEventListener('click',e=>{if(suppressClick&&e.target.closest('[data-drag]')){e.stopPropagation();e.preventDefault()}},true);
 
 /* ---------- tapahtumat ---------- */
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act,id=b.dataset.id!=null?Number(b.dataset.id):null;
