@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OK2BFwycwoKgOdPjfxfI9YWL4nYf9KdMHytos4VfWQg=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.steamstatic.com; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UuZKwqKdFUB6BomX1e3+dee+PTpEdJrkfrkBDCgq02g=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.steamstatic.com; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mitä pelataan?</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -316,8 +316,8 @@ const fmtDY=s=>{const d=parseD(s);return d.getDate()+'.'+(d.getMonth()+1)+'.'+d.
 const fmtT=t=>{const d=new Date(t);return d.getDate()+'.'+(d.getMonth()+1)+'.'+d.getFullYear()};
 const cutoff=()=>ymd(now()-90*DAY);
 // Pelipäivä vaihtuu klo 6 Suomen aikaa, laitteen aikavyöhykkeestä riippumatta
-const HKI=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Helsinki',year:'numeric',month:'2-digit',day:'2-digit'});
-const today=()=>HKI.format(new Date(now()-6*36e5));
+const HKI=new Intl.DateTimeFormat('en-US',{timeZone:'Europe/Helsinki',year:'numeric',month:'2-digit',day:'2-digit'});
+const today=()=>{const o={};for(const x of HKI.formatToParts(new Date(now()-6*36e5)))o[x.type]=x.value;return `${o.year}-${o.month}-${o.day}`};
 const isDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(String(s));
 const addD=(s,n)=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(Date.UTC(y,m-1,d+n)).toISOString().slice(0,10)};
 const MON=['tammikuu','helmikuu','maaliskuu','huhtikuu','toukokuu','kesäkuu','heinäkuu','elokuu','syyskuu','lokakuu','marraskuu','joulukuu'];
@@ -441,7 +441,7 @@ async function loadT(t){
 const loadHist=()=>Promise.all([loadT('illat'),loadT('illan_pelit')]);
 const loadAll=()=>Promise.all([loadT('pelit'),loadT('kartat'),loadT('jono'),loadT('osallistumiset'),loadT('illan_ehdotukset'),loadHist()]);
 let curDay=null;
-function dayCheck(){const t=today();if(curDay&&t!==curDay){U.draft=null;U.endForm=null;PK.pick=PK.end=undefined;U.backlog=false}curDay=t}
+function dayCheck(){const t=today();if(curDay&&t!==curDay){U.draft=null;PK.pick=undefined;U.backlog=!!U.endForm}curDay=t}
 let refreshing=null;
 function refreshAll(){if(refreshing)return refreshing;refreshing=(async()=>{try{await loadTila();if(!S.member){S.ready=false;gate('nonmember');return}
  await loadAll();dayCheck();render()}catch(e){if(S.ready)setConn(false,true)}finally{refreshing=null}})();return refreshing}
@@ -697,6 +697,7 @@ function calDayHtml(d){const t=today(),cl=isClosed(d),mine=osOf(S.uid,d),st=mine
  const pr=present(d),no=notOn(d),none=members().filter(u=>!pr.includes(u)&&!no.includes(u));
  let h=`<div class="calpanel" id="calpanel"><div class="bl-head"><h3>${fmtD(d)}${d===t?' (tänään)':''}</h3><button data-act="calclose">Sulje</button></div>`;
  if(cl){const i=illaOf(d),g=playedGames(i);h+=`<p class="sm">Ilta on kuitattu ${i&&i.pelattu?'pelattuna'+(g.length?': '+g.map(x=>esc(gname(x))).join(', '):''):'ilman pelejä'}.</p>`}
+ else if(d>addD(t,186))h+='<p class="sm mute">Päiviä voi merkitä enintään puoli vuotta eteenpäin.</p>';
  else if(d>=t){
   h+=`<div class="btns" role="group" aria-label="Oma merkintä"><button class="${st===true?'pri':''}" data-act="os" data-d="${d}" data-v="1" aria-pressed="${st===true}">${st===true?'✓ ':''}Tulen</button><button class="${st===false?'pri':''}" data-act="os" data-d="${d}" data-v="0" aria-pressed="${st===false}">${st===false?'✓ ':''}En pääse</button>${st===true||st===false?`<button data-act="os" data-d="${d}" data-v="">Poista merkintä</button>`:''}</div>${kommBox(d)}`}
  else if(open)h+=`<p class="sm">Ilta odottaa, että ${closerText(d)} kuittaa sen${canClose(d)?' Tänään-sivun yläreunasta':''}.</p>`;
@@ -972,6 +973,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   os:()=>run(async()=>{const d=b.dataset.d,v=b.dataset.v,val=v==='1'?true:v==='0'?false:null;if(!isDate(d))return;
    const inp=document.querySelector(`.kommin[data-d="${d}"]`),patch={tulossa:val};if(inp&&val!==null)patch.kommentti=inp.value.trim().slice(0,200).trim();
    const wasPicker=d===today()&&val!==true&&isHere(S.uid)&&(S.ehd.get(d)||{}).valitsija===S.uid;
+   if(wasPicker&&!window.confirm('Olet illan valitsija. Jos poistut, julkaisemasi pelit ja niihin annetut äänet poistuvat, ja valintavuoro siirtyy seuraavalle mukana olevalle. Poistutaanko?'))return;
    if(d===today()&&val!==true)U.draft=null;await saveOs(d,patch);
    if(d===today())await Promise.all([loadT('illan_ehdotukset'),loadT('osallistumiset')]);render(true);
    if(wasPicker)toast('Julkaisemasi pelit poistettiin, ja valintavuoro siirtyi seuraavalle mukana olevalle.');
