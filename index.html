@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3Fg2stVA2YgqranrcK0+YY4oufIxsLGKysWPe5VAH3g=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.steamstatic.com; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-OK2BFwycwoKgOdPjfxfI9YWL4nYf9KdMHytos4VfWQg=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.steamstatic.com; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mitä pelataan?</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -446,7 +446,7 @@ let refreshing=null;
 function refreshAll(){if(refreshing)return refreshing;refreshing=(async()=>{try{await loadTila();if(!S.member){S.ready=false;gate('nonmember');return}
  await loadAll();dayCheck();render()}catch(e){if(S.ready)setConn(false,true)}finally{refreshing=null}})();return refreshing}
 const timers={};
-function later(t){clearTimeout(timers[t]);timers[t]=setTimeout(async()=>{try{await loadT(t);if(t==='jono')await loadHist();render()}catch(e){}},150)}
+function later(t){clearTimeout(timers[t]);timers[t]=setTimeout(async()=>{try{await loadT(t);if(t==='jono')await loadHist();if(t==='osallistumiset')await loadT('illan_ehdotukset');render()}catch(e){}},150)}
 // Pelipäivän vaihtuminen klo 6, vaikka sivu olisi auki koko ajan
 setInterval(()=>{if(!S.ready)return;const t=today();if(t!==curDay){dayCheck();Promise.all([loadT('osallistumiset'),loadT('illan_ehdotukset')]).then(()=>render(true),()=>render(true))}},30000);
 
@@ -971,7 +971,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
  const C={
   os:()=>run(async()=>{const d=b.dataset.d,v=b.dataset.v,val=v==='1'?true:v==='0'?false:null;if(!isDate(d))return;
    const inp=document.querySelector(`.kommin[data-d="${d}"]`),patch={tulossa:val};if(inp&&val!==null)patch.kommentti=inp.value.trim().slice(0,200).trim();
-   if(d===today()&&val!==true)U.draft=null;await saveOs(d,patch);render(true);
+   const wasPicker=d===today()&&val!==true&&isHere(S.uid)&&(S.ehd.get(d)||{}).valitsija===S.uid;
+   if(d===today()&&val!==true)U.draft=null;await saveOs(d,patch);
+   if(d===today())await Promise.all([loadT('illan_ehdotukset'),loadT('osallistumiset')]);render(true);
+   if(wasPicker)toast('Julkaisemasi pelit poistettiin, ja valintavuoro siirtyi seuraavalle mukana olevalle.');
    if(d>today())toast(val===true?`Merkitty: tulet ${fmtD(d)}.`:val===false?`Merkitty: et pääse ${fmtD(d)}.`:'Merkintä poistettu.')}),
   kommsave:()=>run(async()=>{const d=b.dataset.d,inp=document.querySelector(`.kommin[data-d="${d}"]`);if(inp)await saveKomm(d,inp.value)}),
   backlog:()=>{U.backlog=true;render(true)},
