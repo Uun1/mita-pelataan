@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5zHCtcYA8eHE9Wi7yu1CBuCwuyZHMschoB+KXThsFsQ=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.steamstatic.com; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-3Fg2stVA2YgqranrcK0+YY4oufIxsLGKysWPe5VAH3g=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.steamstatic.com; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mitä pelataan?</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -689,7 +689,7 @@ function vKalenteri(){const t=today();
  for(let dd=1;dd<=days;dd++){const d=`${U.calMonth}-${p2(dd)}`,yes=present(d).length,no=notOn(d).length,mine=osOf(S.uid,d),il=closed.has(d)?illaOf(d):null;
   const cls=['calday',d===t?'today':'',d<t?'past':'',mine&&mine.tulossa===true?'myes':'',mine&&mine.tulossa===false?'mno':'',U.calDay===d?'sel':'',bl.includes(d)?'open':''].filter(Boolean).join(' ');
   const lab=`${fmtD(d)}: ${yes} tulossa, ${no} ei pääse${mine&&mine.tulossa===true?', sinä tulet':mine&&mine.tulossa===false?', sinä et pääse':''}`;
-  h+=`<button class="${cls}" data-act="calday" data-d="${d}" aria-label="${esc(lab)}" aria-pressed="${U.calDay===d}"><span class="cdn">${dd}</span><span class="cdc">${yes?`<span class="cy">✓${yes}</span>`:''}${no?`<span class="cn">✗${no}</span>`:''}${il?`<span class="cp">${il.pelattu?'pelattu':'ei peliä'}</span>`:''}</span></button>`}
+  h+=`<button class="${cls}" data-act="calday" data-d="${d}" aria-label="${esc(lab)}" aria-pressed="${U.calDay===d}"><span class="cdn">${dd}</span><span class="cdc">${yes?`<span class="cy">✓${yes}</span>`:''}${no?`<span class="cn">✗${no}</span>`:''}${il&&il.pelattu?'<span class="cp">pelattu</span>':''}</span></button>`}
  h+=`</div><p class="sm mute callegend"><span class="lg lg-yes"></span>sinä tulossa <span class="lg lg-no"></span>sinä et pääse <span class="cy">✓</span> tulossa <span class="cn">✗</span> ei pääse${bl.length?' <span class="lg lg-open"></span>odottaa kuittausta':''}</p>`;
  if(U.calDay)h+=calDayHtml(U.calDay);
  return h+upcomingHtml()}
@@ -827,10 +827,10 @@ function vPorukka(){
  <h2>Kaikkien kartat</h2>${people.length?`<div class="people">${people.map(u=>`<button data-act="person" data-u="${esc(u)}" aria-pressed="${u===U.viewPerson}">${esc(nick(u))}</button>`).join('')}</div>${U.viewPerson?mapHtml(games(U.viewPerson).filter(g=>plShow(g.p)),false):''}`:'<p class="mute">Ei vielä karttoja.</p>'}`}
 
 /* Historia */
-function vHistoria(){const il=[...S.illat].sort((a,b)=>b.paiva.localeCompare(a.paiva)||b.id-a.id),c=cutoff(),pm=playedOf();
+function vHistoria(){const il=S.illat.filter(i=>i.pelattu).sort((a,b)=>b.paiva.localeCompare(a.paiva)||b.id-a.id),c=cutoff(),pm=playedOf();
  const recent=il.filter(i=>i.paiva>=c),old=il.filter(i=>i.paiva<c);
  let h='<h2>Viimeiset 3 kuukautta</h2>';
- if(!recent.length)h+='<p class="mute">Ei vielä päätettyjä iltoja. Ilta tallentuu historiaan, kun se päätetään Tänään-välilehdellä.</p>';
+ if(!recent.length)h+='<p class="mute">Ei vielä pelattuja iltoja. Ilta tallentuu historiaan, kun se kuitataan pelatuksi.</p>';
  let wk=null;
  for(const i of recent){const ws=weekStart(i.paiva),key=ymd(ws);
   if(key!==wk){wk=key;const we=new Date(ws);we.setDate(we.getDate()+6);h+=`<div class="wk">Viikko ${isoWeek(ws)} · ${ws.getDate()}.${ws.getMonth()+1}.–${we.getDate()}.${we.getMonth()+1}.</div>`}
@@ -852,7 +852,7 @@ function vHistoria(){const il=[...S.illat].sort((a,b)=>b.paiva.localeCompare(a.p
   for(const [key,list] of [...seasons].sort((a,b)=>b[0]-a[0])){const y=Math.floor(key/10),q=key%10,played=list.filter(i=>i.pelattu);
    const gc=new Map(),pc=new Map();for(const i of played){const m=pm.get(i.id)||new Map();for(const [g,us] of m){gc.set(g,(gc.get(g)||0)+1)}const ppl=new Set([...m.values()].flat());for(const u of ppl)pc.set(u,(pc.get(u)||0)+1)}
    const tg=[...gc].sort((a,b)=>b[1]-a[1]).slice(0,5),tp=[...pc].sort((a,b)=>b[1]-a[1]).slice(0,5);
-   h+=`<details class="season"><summary>${QN[q]} ${y}: ${list.length} ${list.length===1?'ilta':'iltaa'}, ${played.length} pelattu</summary>
+   h+=`<details class="season"><summary>${QN[q]} ${y}: ${list.length} ${list.length===1?'pelattu ilta':'pelattua iltaa'}</summary>
    <p class="sm" style="margin:4px 0">${tg.length?'Pelatuimmat: '+tg.map(([g,n])=>`${esc(gname(g))} ${n}`).join(', '):'Ei pelattuja pelejä.'}${tp.length?'<br>Useimmin mukana: '+tp.map(([u,n])=>`${esc(nick(u))} ${n}`).join(', '):''}</p>
    ${list.map(i=>eveHtml(i,pm.get(i.id)||new Map(),false)).join('')}</details>`}}
  return h}
