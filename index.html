@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-UuZKwqKdFUB6BomX1e3+dee+PTpEdJrkfrkBDCgq02g=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.steamstatic.com; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-imHAHLscdi0W/QO33xbO7B3M4LgLVHGNPiuzzAKDne4=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.steamstatic.com; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mitä pelataan?</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -316,8 +316,9 @@ const fmtDY=s=>{const d=parseD(s);return d.getDate()+'.'+(d.getMonth()+1)+'.'+d.
 const fmtT=t=>{const d=new Date(t);return d.getDate()+'.'+(d.getMonth()+1)+'.'+d.getFullYear()};
 const cutoff=()=>ymd(now()-90*DAY);
 // Pelipäivä vaihtuu klo 6 Suomen aikaa, laitteen aikavyöhykkeestä riippumatta
-const HKI=new Intl.DateTimeFormat('en-US',{timeZone:'Europe/Helsinki',year:'numeric',month:'2-digit',day:'2-digit'});
-const today=()=>{const o={};for(const x of HKI.formatToParts(new Date(now()-6*36e5)))o[x.type]=x.value;return `${o.year}-${o.month}-${o.day}`};
+// Sama laskutapa kuin tietokannassa: Suomen seinäkelloaika miinus 6 h (toimii myös kesäaikapäivinä)
+const HKI=new Intl.DateTimeFormat('en-US',{timeZone:'Europe/Helsinki',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'});
+const today=()=>{const o={};for(const x of HKI.formatToParts(new Date(now())))o[x.type]=x.value;const d=`${o.year}-${o.month}-${o.day}`;return Number(o.hour)>=6?d:addD(d,-1)};
 const isDate=s=>/^\d{4}-\d{2}-\d{2}$/.test(String(s));
 const addD=(s,n)=>{const [y,m,d]=String(s).split('-').map(Number);return new Date(Date.UTC(y,m-1,d+n)).toISOString().slice(0,10)};
 const MON=['tammikuu','helmikuu','maaliskuu','huhtikuu','toukokuu','kesäkuu','heinäkuu','elokuu','syyskuu','lokakuu','marraskuu','joulukuu'];
@@ -546,8 +547,14 @@ function gate(kind,msg){
 }
 function showApp(){$('#gate').hidden=true;$('#nav').hidden=false;$('#tonight').hidden=false;route()}
 
-function render(force){if(!S.ready)return;hoverHide();renderHeader();
- for(const v of VIEWS){const el=$('#v-'+v);if(!force&&busy(el)){dirty.add(v);continue}dirty.delete(v);el.innerHTML=VF[v]()}}
+// Kohdistus säilyy uudelleenpiirrossa (näppäimistö- ja ruudunlukijakäyttö)
+function focusKey(){const a=document.activeElement;if(!a||a===document.body)return null;const sec=a.closest('section[id^="v-"]');if(!sec)return null;
+ let sel=a.id?'#'+CSS.escape(a.id):'';if(!sel)for(const at of ['data-act','data-d','data-id','data-u','data-p','data-v','data-k','data-ctx']){const v=a.getAttribute(at);if(v!=null)sel+=`[${at}="${CSS.escape(v)}"]`}
+ return sel?{sec:sec.id,sel,d:a.getAttribute('data-d')}:null}
+function focusBack(k){if(!k||(document.activeElement&&document.activeElement!==document.body))return;const sec=document.getElementById(k.sec);if(!sec)return;
+ const el=sec.querySelector(k.sel)||(k.d?sec.querySelector(`button[data-d="${CSS.escape(k.d)}"],input[data-d="${CSS.escape(k.d)}"]`):null);if(el)el.focus({preventScroll:true})}
+function render(force){if(!S.ready)return;hoverHide();renderHeader();const fk=focusKey();
+ for(const v of VIEWS){const el=$('#v-'+v);if(!force&&busy(el)){dirty.add(v);continue}dirty.delete(v);el.innerHTML=VF[v]()}focusBack(fk)}
 function busy(el){if(DRAG&&el.id==='v-oma')return true;const a=document.activeElement;return !!(a&&el.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=='checkbox')}
 document.addEventListener('focusout',()=>setTimeout(()=>{if(!dirty.size||!S.ready)return;for(const v of [...dirty]){const el=$('#v-'+v);if(!busy(el)){dirty.delete(v);el.innerHTML=VF[v]()}}},0));
 
@@ -1110,6 +1117,8 @@ function onSession(session){
  if(!same||(!S.ready&&!starting))start()}
 let loginErr='';
 function boot(){
+ // Sivua ei saa upottaa toisen sivuston sisään (clickjacking)
+ if(window.top!==window.self){document.body.innerHTML='<p style="padding:24px;font:16px sans-serif">Avaa sivu omassa ikkunassaan.</p>';return}
  if(!window.supabase||typeof window.supabase.createClient!=='function'){gate('error','Sivun kirjastoa ei saatu ladattua. Tarkista verkkoyhteys ja lataa sivu uudelleen.');return}
  const qp=new URLSearchParams(location.search),hp=new URLSearchParams(location.hash.slice(1));
  const err=qp.get('error_description')||hp.get('error_description');
