@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6GuKo5N7sD2WLmlXAGGPGXZw2mkN2VQc5EvmqChU56w=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.steamstatic.com; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PhU6MJxAxqm3Ev3SPne1E9eShocOguldEJr/0ve8lq4=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.steamstatic.com; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mitä pelataan?</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -235,6 +235,7 @@ textarea{width:100%;min-height:140px;font:14px/1.5 ui-monospace,monospace;border
 .uprow b{min-width:6.5em}
 @media (max-width:520px){.cal{gap:3px}.calday{min-height:58px;padding:4px}.calday .cdn{font-size:14px}.cdc{font-size:11px;gap:0 3px}.cp{display:none}.kommrow{flex-direction:column}}
 .whos li b{font-size:16px}.lg-open{border:0;border-bottom:3px solid var(--hot);border-radius:0;height:12px}
+.backlog-info{margin:16px 0 0}.endrow.att{background:var(--soft)}
 </style>
 </head>
 <body>
@@ -348,6 +349,10 @@ const illaOf=d=>S.illat.find(i=>i.ilta===d)||null;
 // Menneet päivät, joilla joku oli mukana mutta iltaa ei ole kuitattu
 function backlog(){const t=today(),c=closedSet(),ds=new Set();for(const r of S.os)if(r.paiva<t&&r.tulossa===true&&isActive(r.user_id)&&!c.has(r.paiva))ds.add(r.paiva);return [...ds].sort()}
 function members(){return [...S.kartat.keys()].filter(isActive).sort(byNick)}
+// Illan kuittaa valitsija tai ylläpitäjä. Jos pelejä ei julkaistu, valitsija on se, jonka vuoro olisi ollut.
+function closerOf(d){const e=S.ehd.get(d);if(e&&e.valitsija)return e.valitsija;const p=pickInfo(d);return p.st==='picking'?p.uid:null}
+const canClose=d=>!isClosed(d)&&(S.admin||closerOf(d)===S.uid);
+function closerText(d){const c=closerOf(d);return c&&isActive(c)?`valitsija ${esc(nick(c))} tai ylläpitäjä`:'ylläpitäjä'}
 
 /* ---------- kartat ---------- */
 function expiresAt(k){if(!k||!k.voimassa||k.voimassa==='aina')return null;const t=Date.parse(k.kartta_muokattu);if(!t)return null;
@@ -502,7 +507,7 @@ async function createGame(row){
 async function choose(ctx,id){PK[ctx]={q:'',steam:null,err:false,seq:0,manual:null};id=resolve(id);
  if(ctx==='add')openEditor(id);
  else if(ctx==='pick'){const D=U.draft;if(!D)return;if(!D.ids.includes(id)){if(D.ids.length>=5){toast('Voit valita enintään viisi peliä.');}else D.ids.push(id)}}
- else if(ctx==='end'){const F=U.endForm;if(F&&!F.rows.some(r=>r.p===id))F.rows.push({p:id,pl:new Set(present(F.d).includes(S.uid)||F.d!==today()?[S.uid]:[])})}
+ else if(ctx==='end'){const F=U.endForm;if(F&&!F.rows.some(r=>r.p===id))F.rows.push({p:id,pl:new Set(F.att.has(S.uid)?[S.uid]:[])})}
  else if(ctx==='hist'){if(U.histEdit!=null){await histSet(U.histEdit,id,S.uid,true)}}
  else if(ctx==='merge'){U.mergeTo=id}
  render(true);
@@ -597,17 +602,20 @@ function closedTodayHtml(t){const i=illaOf(t),g=playedGames(i);
  return `<div class="herecard done"><div><b>Tämän päivän ilta on kuitattu</b><div class="sm" style="margin-top:4px">${i&&i.pelattu?(g.length?'Pelattiin: '+g.map(x=>esc(gname(x))).join(', '):'Pelattu.'):'Ilta päättyi ilman pelejä.'}</div>
  <div class="sm mute" style="margin-top:4px">Uusi pelipäivä alkaa klo 6. Voit jo merkitä tulevia päiviä <a href="#kalenteri">kalenteriin</a>.</div></div></div>`}
 function backlogHtml(){const bl=backlog();if(!bl.length)return '';
- if(!U.backlog)return `<div class="note warn backlog"><b>${bl.length===1?'Aiemman illan pelisessio on kuittaamatta':bl.length+' aiempaa pelisessiota on kuittaamatta'}</b> <span class="sm">(${bl.map(fmtD).join(', ')})</span><div class="sm" style="margin-top:4px">Kuittaa ${bl.length===1?'se':'ne'}, niin historia ja valitsijajono pysyvät ajan tasalla. Tämän päivän ilmoittautumiset eivät sekoitu niihin.</div><div class="btns"><button class="pri" data-act="backlog">Muokkaa ja kuittaa</button></div></div>`;
- let h=`<div class="note warn backlog"><div class="bl-head"><b>Kuittaamattomat illat</b><button data-act="backlogclose">Sulje</button></div><p class="sm" style="margin:4px 0 0">Korjaa tarvittaessa, ketkä olivat mukana, ja kuittaa ilta. Kuittaa vanhin ensin, niin jono kiertää oikeassa järjestyksessä.</p>`;
- for(const d of bl)h+=backlogDayHtml(d);
+ const mine=bl.filter(canClose);
+ if(!mine.length)return `<p class="sm mute backlog-info">${bl.map(d=>`${fmtD(d)} ilta odottaa, että ${closerText(d)} kuittaa sen.`).join(' ')}</p>`;
+ if(!U.backlog)return `<div class="note warn backlog"><b>${mine.length===1?'Aiemman illan pelisessio on kuittaamatta':mine.length+' aiempaa pelisessiota on kuittaamatta'}</b> <span class="sm">(${mine.map(fmtD).join(', ')})</span><div class="sm" style="margin-top:4px">Olit ${mine.length===1?'illan':'iltojen'} valitsija${S.admin?' tai olet ylläpitäjä':''}. Korjaa mukana olleet ja pelatut pelit ja kuittaa, niin historia ja valitsijajono pysyvät ajan tasalla. Tämän päivän ilmoittautumiset eivät sekoitu niihin.</div><div class="btns"><button class="pri" data-act="backlog">Muokkaa ja kuittaa</button></div></div>`;
+ let h=`<div class="note warn backlog"><div class="bl-head"><b>Kuittaamattomat illat</b><button data-act="backlogclose">Sulje</button></div><p class="sm" style="margin:4px 0 0">Kuittaa vanhin ensin, niin jono kiertää oikeassa järjestyksessä.</p>`;
+ for(const d of mine)h+=backlogDayHtml(d);
  return h+'</div>'}
-function backlogDayHtml(d){const pr=present(d),p=pickInfo(d),me=pr.includes(S.uid);
- let h=`<div class="blday"><h3>${fmtD(d)} ${parseD(d).getFullYear()}</h3><p class="sm" style="margin:0">Mukana ${pr.length}:</p>${whoList(d,'compact')}${notList(d,'Ei päässyt')}`;
+function backlogDayHtml(d){const pr=present(d),p=pickInfo(d);
+ let h=`<div class="blday"><h3>${fmtD(d)} ${parseD(d).getFullYear()}</h3><p class="sm" style="margin:0">Ilmoittautuneet ${pr.length}:</p>${whoList(d,'compact')}${notList(d,'Ei päässyt')}`;
  h+=p.st==='done'?`<p class="sm">Valitsija ${esc(nick(p.uid))} ehdotti: ${p.games.map(g=>esc(gname(g))).join(', ')}</p>`:'<p class="sm mute">Pelejä ei julkaistu, joten kuittaus ei muuta jonoa.</p>';
  if(U.endForm&&U.endForm.d===d)h+=endFormHtml();
- else h+=`<div class="btns"><button class="pri" data-act="played" data-d="${d}">Pelasimme</button><button data-act="noplay" data-d="${d}">Ei pelattu</button><button data-act="os" data-d="${d}" data-v="${me?'0':'1'}">${me?'En ollutkaan mukana':'Olin mukana'}</button></div>`;
+ else h+=`<div class="btns"><button class="pri" data-act="played" data-d="${d}">Pelasimme</button><button data-act="noplay" data-d="${d}">Ei pelattu</button></div>`;
  return h+'</div>'}
 function lastEndHtml(){const L=S.jono&&S.jono.edellinen;if(!L||!isDate(L.ilta)||U.endForm||!isClosed(L.ilta))return '';
+ if(!(S.admin||L.valitsija===S.uid||L.kirjaaja===S.uid))return '';
  return `<p class="sm mute lastend">Viimeksi kuitattu: ${fmtD(L.ilta)}, ${L.pelattu?`pelattuna${L.valitsija?` (${esc(nick(L.valitsija))} siirtyi jonon loppuun)`:''}`:'ilman pelejä'}. <button class="linkbtn" data-act="undoend">Peru kuittaus</button></p>`}
 function draftHtml(p){
  if(!U.draft)U.draft={ids:p.st==='done'?[...p.games]:[]};
@@ -632,20 +640,19 @@ function votesHtml(p,here){const P=present().length,mv=votesOf(S.uid);
  return h}
 function endHtml(p,t){
  if(U.endForm&&U.endForm.d===t)return endFormHtml();
- if(!present(t).length)return '';
- const canPlay=p.st==='done'&&isHere(S.uid);
- return `<h2>Illan kuittaus</h2><p class="sm" style="margin:0">Kun ilta on ohi, kuittaa se. Jos kuittaus unohtuu, ilta siirtyy klo 6 kuittausmuistutukseen, eikä se sekoitu seuraavan päivän ilmoittautumisiin.</p><div class="btns"><button class="pri" data-act="played" data-d="${t}" ${canPlay?'':'disabled'}>Pelasimme</button><button data-act="noplay" data-d="${t}">Ilta päättyi ilman pelejä</button></div>
- <p class="sm mute">${p.st==='done'?(isHere(S.uid)?'"Pelasimme" kysyy, mitä pelattiin ja kuka pelasi, ja siirtää valitsijan jonon loppuun.':'Merkitse itsesi mukaan, jotta voit kuitata illan pelatuksi.'):'Pelatuksi kuittaaminen avautuu, kun valitsija on julkaissut pelit.'} "Ilta päättyi ilman pelejä" ei muuta jonon järjestystä.</p>`}
-function endFormHtml(){const F=U.endForm,pr=present(F.d),past=F.d!==today(),hasPicker=!!(S.ehd.get(F.d)||{}).valitsija;
- const others=members().filter(u=>!pr.includes(u));
- const cand=F.more?[...pr,...others]:pr;
- let h=`<h${past?3:2}>Mitä pelattiin${past?' '+fmtD(F.d):''}?</h${past?3:2}><p class="sm" style="margin:0">Merkitse jokaiselle pelatulle pelille sen pelaajat.${F.rows.length&&!past?' Valinnat on esitäytetty äänten mukaan.':''} Pelit ilman pelaajia jätetään pois.</p>`;
- for(const r of F.rows){h+=`<fieldset class="endrow"><legend>${thumb(r.p,'lt')}${esc(gname(r.p))}</legend>${cand.map(u=>`<label class="check"><input type="checkbox" class="plchk" data-p="${r.p}" data-u="${esc(u)}" ${r.pl.has(u)?'checked':''}> ${esc(nick(u))}</label>`).join('')||'<span class="mute sm">Ei mukana olleita.</span>'}</fieldset>`}
+ if(!present(t).length&&!S.ehd.get(t))return '';
+ if(!canClose(t))return `<h2>Illan kuittaus</h2><p class="sm" style="margin:0">Pelien jälkeen ${closerText(t)} kuittaa illan ja kirjaa, ketkä olivat mukana ja mitä pelattiin. Sinun ei tarvitse tehdä mitään.</p>`;
+ return `<h2>Illan kuittaus</h2><p class="sm" style="margin:0">Pelien jälkeen kuittaat illan: korjaa tarvittaessa, ketkä olivat mukana, merkitse pelatut pelit ja kuittaa. Jos kuittaus unohtuu, ilta siirtyy klo 6 kuittausmuistutukseen.</p><div class="btns"><button class="pri" data-act="played" data-d="${t}">Pelasimme</button><button data-act="noplay" data-d="${t}">Ilta päättyi ilman pelejä</button></div>
+ <p class="sm mute">${p.st==='done'?'"Pelasimme" siirtää valitsijan jonon loppuun. ':''}"Ilta päättyi ilman pelejä" ei muuta jonon järjestystä.</p>`}
+function endFormHtml(){const F=U.endForm,past=F.d!==today(),hasPicker=!!(S.ehd.get(F.d)||{}).valitsija,all=members(),att=all.filter(u=>F.att.has(u));
+ const H=past?'h3':'h2';
+ let h=`<${H}>Kuittaa ${past?fmtD(F.d)+' ':''}ilta</${H}><fieldset class="endrow att"><legend>Ketkä olivat mukana?</legend>${all.map(u=>`<label class="check"><input type="checkbox" class="attchk" data-u="${esc(u)}" ${F.att.has(u)?'checked':''}> ${esc(nick(u))}</label>`).join('')}</fieldset>
+ <p class="sm" style="margin:12px 0 0">Merkitse jokaiselle pelatulle pelille sen pelaajat.${F.rows.length?' Valinnat on esitäytetty äänten mukaan.':''} Pelit ilman pelaajia jätetään pois.</p>`;
+ for(const r of F.rows){h+=`<fieldset class="endrow"><legend>${thumb(r.p,'lt')}${esc(gname(r.p))}</legend>${att.map(u=>`<label class="check"><input type="checkbox" class="plchk" data-p="${r.p}" data-u="${esc(u)}" ${r.pl.has(u)?'checked':''}> ${esc(nick(u))}</label>`).join('')||'<span class="mute sm">Merkitse ensin mukana olleet.</span>'}</fieldset>`}
  h+=`<p class="sm" style="margin:12px 0 0;font-weight:500">${F.rows.length?'Pelasitteko jotain, mitä ei ehdotettu?':'Hae pelattu peli'}</p>${pkBox('end','Hae peliä nimellä')}
- ${others.length?`<label class="check"><input type="checkbox" id="endmore" ${F.more?'checked':''}> Näytä myös muut kuin mukana olleet</label>`:''}
- <div class="btns"><button class="pri" data-act="endsubmit">Tallenna ilta pelatuksi</button><button data-act="endcancel">Peruuta</button></div><p class="sm mute">${hasPicker?'Tallennus siirtää illan valitsijan jonon loppuun. ':''}Kuittauksen voi perua heti perään.</p>`;
+ <div class="btns"><button class="pri" data-act="endsubmit">Kuittaa ilta pelatuksi</button><button data-act="endnoplay">Kuittaa ilman pelejä</button><button data-act="endcancel">Peruuta</button></div><p class="sm mute">${hasPicker?'Pelatuksi kuittaus siirtää illan valitsijan jonon loppuun. ':''}Kuittauksen voi perua heti perään.</p>`;
  return h}
-function rulesHtml(){return `<details class="rulesbox"><summary>Pelisäännöt</summary><ul class="rules"><li>Jokainen voi tehdä oman tunnekartan. Jonon kärjessä oleva mukana olija valitsee illan pelit, ja ne, joita jokin niistä kiinnostaa, tulevat pelaamaan.</li><li>Valitsija valitsee 2–5 peliä. Hän voi myös ohittaa vuoronsa, jolloin valinta siirtyy seuraavalle mukana olevalle.</li><li>Poissaoleva ei menetä paikkaansa jonossa.</li><li>Tulevia päiviä voi merkitä kalenteriin etukäteen. Päivän ilmoittautuneet näkyvät sinä päivänä suoraan mukana-listassa kommentteineen.</li><li>Kun ilta on oikeasti pelattu, joku mukana olleista kuittaa sen ja kirjaa, mitä pelattiin. Valitsija siirtyy jonon loppuun. Jos peliä ei syntynyt, ilta kuitataan ilman pelejä, ja jono pysyy ennallaan.</li><li>Pelipäivä vaihtuu klo 6. Ilta kuuluu siihen päivään, jona se alkoi, vaikka pelaaminen jatkuisi yli puolenyön. Kuittaamaton ilta siirtyy klo 6 Tänään-sivun yläreunan muistutukseen.</li><li>Kun pelit on julkaistu, mukana olevat merkitsevät pelit, joita tulisivat pelaamaan.</li><li>Tule mukaan, jos jokin ehdotuksista kiinnostaa. Väliin jättäminen on ok.</li><li>Kun et tiedä, mitä mieltä olet pelistä, tee sille fiiliskysely Oma kartta -välilehdellä.</li></ul></details>`}
+function rulesHtml(){return `<details class="rulesbox"><summary>Pelisäännöt</summary><ul class="rules"><li>Jokainen voi tehdä oman tunnekartan. Jonon kärjessä oleva mukana olija valitsee illan pelit, ja ne, joita jokin niistä kiinnostaa, tulevat pelaamaan.</li><li>Valitsija valitsee 2–5 peliä. Hän voi myös ohittaa vuoronsa, jolloin valinta siirtyy seuraavalle mukana olevalle.</li><li>Poissaoleva ei menetä paikkaansa jonossa.</li><li>Tulevia päiviä voi merkitä kalenteriin etukäteen. Päivän ilmoittautuneet näkyvät sinä päivänä suoraan mukana-listassa kommentteineen.</li><li>Pelien jälkeen illan valitsija tai ylläpitäjä kuittaa illan: korjaa, ketkä olivat mukana, merkitsee pelatut pelit ja kuittaa. Muiden ei tarvitse tehdä mitään. Valitsija siirtyy jonon loppuun. Jos peliä ei syntynyt, ilta kuitataan ilman pelejä, ja jono pysyy ennallaan.</li><li>Pelipäivä vaihtuu klo 6. Ilta kuuluu siihen päivään, jona se alkoi, vaikka pelaaminen jatkuisi yli puolenyön. Kuittaamaton ilta siirtyy klo 6 valitsijan ja ylläpitäjän Tänään-sivulle muistutukseksi.</li><li>Kun pelit on julkaistu, mukana olevat merkitsevät pelit, joita tulisivat pelaamaan.</li><li>Tule mukaan, jos jokin ehdotuksista kiinnostaa. Väliin jättäminen on ok.</li><li>Kun et tiedä, mitä mieltä olet pelistä, tee sille fiiliskysely Oma kartta -välilehdellä.</li></ul></details>`}
 
 /* Kalenteri */
 function vKalenteri(){const t=today();
@@ -669,7 +676,7 @@ function calDayHtml(d){const t=today(),cl=isClosed(d),mine=osOf(S.uid,d),st=mine
  if(cl){const i=illaOf(d),g=playedGames(i);h+=`<p class="sm">Ilta on kuitattu ${i&&i.pelattu?'pelattuna'+(g.length?': '+g.map(x=>esc(gname(x))).join(', '):''):'ilman pelejä'}.</p>`}
  else if(d>=t){
   h+=`<div class="btns" role="group" aria-label="Oma merkintä"><button class="${st===true?'pri':''}" data-act="os" data-d="${d}" data-v="1" aria-pressed="${st===true}">${st===true?'✓ ':''}Tulen</button><button class="${st===false?'pri':''}" data-act="os" data-d="${d}" data-v="0" aria-pressed="${st===false}">${st===false?'✓ ':''}En pääse</button>${st===true||st===false?`<button data-act="os" data-d="${d}" data-v="">Poista merkintä</button>`:''}</div>${kommBox(d)}`}
- else if(open)h+='<p class="sm">Tämän päivän ilta odottaa kuittausta. Kuittaa se Tänään-sivun yläreunasta.</p>';
+ else if(open)h+=`<p class="sm">Ilta odottaa, että ${closerText(d)} kuittaa sen${canClose(d)?' Tänään-sivun yläreunasta':''}.</p>`;
  else h+='<p class="sm mute">Mennyt päivä.</p>';
  h+=`<p class="sm hc-sub">${pr.length?`${d<t?'Mukana':'Tulossa'} ${pr.length}`:d<t?'Kukaan ei merkinnyt olevansa mukana.':'Kukaan ei ole vielä ilmoittautunut.'}</p>${whoList(d)}${notList(d,d<t?'Ei päässyt':'Ei pääse')}`;
  if(d>=t&&!cl&&none.length)h+=`<p class="sm mute">Ei merkintää: ${none.map(u=>esc(nick(u))).join(', ')}</p>`;
@@ -962,12 +969,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   canceldraft:()=>{U.draft=null;render(true)},
   publish:()=>run(async()=>{const ids=U.draft?uniq(U.draft.ids):[];if(ids.length<2||ids.length>5){toast('Valitse 2–5 eri peliä.');return}
    ok(await sb.rpc('julkaise_ehdotukset',{p_paiva:today(),p_pelit:ids}));U.draft=null;await loadT('illan_ehdotukset');render(true);toast('Illan pelit julkaistu.')}),
-  played:()=>{const d=b.dataset.d||today(),p=pickInfo(d);if(d===today()&&p.st!=='done')return;
-   U.endForm={d,rows:p.st==='done'?p.games.map(g=>({p:g,pl:new Set(voters(g,d))})):[],more:false};PK.end=undefined;render(true)},
+  played:()=>{const d=b.dataset.d||today(),p=pickInfo(d);if(!canClose(d))return;
+   U.endForm={d,att:new Set(present(d)),rows:p.st==='done'?p.games.map(g=>({p:g,pl:new Set(voters(g,d))})):[]};PK.end=undefined;render(true)},
+  endnoplay:()=>run(async()=>{const F=U.endForm;if(!F)return;ok(await sb.rpc('paata_ilta',{p_paiva:F.d,p_pelattu:false,p_paikalla:[...F.att]}));U.endForm=null;
+   await Promise.all([loadT('jono'),loadT('osallistumiset'),loadHist()]);render(true);toast(`${fmtD(F.d)} kuitattu ilman pelejä. Jono pysyi ennallaan.`)}),
   endcancel:()=>{U.endForm=null;render(true)},
   endsubmit:()=>run(async()=>{const F=U.endForm;if(!F)return;const pl=F.rows.filter(r=>r.pl.size).map(r=>({peli:r.p,pelaajat:[...r.pl]}));
    if(!pl.length){toast('Merkitse ainakin yksi pelattu peli ja sen pelaaja.');return}
-   const v=(S.ehd.get(F.d)||{}).valitsija;ok(await sb.rpc('paata_ilta',{p_paiva:F.d,p_pelattu:true,p_pelit:pl}));U.endForm=null;
+   const v=(S.ehd.get(F.d)||{}).valitsija;ok(await sb.rpc('paata_ilta',{p_paiva:F.d,p_pelattu:true,p_pelit:pl,p_paikalla:[...F.att]}));U.endForm=null;
    await Promise.all([loadT('jono'),loadT('osallistumiset'),loadHist()]);render(true);toast(`${fmtD(F.d)} kuitattu pelatuksi.${v?' '+nick(v)+' siirtyi jonon loppuun.':''}`)}),
   noplay:()=>run(async()=>{const d=b.dataset.d||today();ok(await sb.rpc('paata_ilta',{p_paiva:d,p_pelattu:false}));if(U.endForm&&U.endForm.d===d)U.endForm=null;
    await Promise.all([loadT('jono'),loadT('osallistumiset'),loadHist()]);render(true);toast(`${fmtD(d)} kuitattu ilman pelejä. Jono pysyi ennallaan.`)}),
@@ -1037,7 +1046,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!S.ready)return;
  if(t.id==='voim')run(async()=>{await saveMap({voimassa:t.value});render(true);toast(t.value==='aina'?'Kartta on nyt aina voimassa.':`Kartan voimassaolo: ${VOIM[t.value]}. Aika laskettiin uudelleen tästä hetkestä.`)});
  if(t.classList.contains('kommin'))run(()=>saveKomm(t.dataset.d,t.value));
  if(t.classList.contains('plchk')&&U.endForm){const r=U.endForm.rows.find(x=>x.p===Number(t.dataset.p));if(r){if(t.checked)r.pl.add(t.dataset.u);else r.pl.delete(t.dataset.u)}}
- if(t.id==='endmore'&&U.endForm){U.endForm.more=t.checked;render(true)}
+ if(t.classList.contains('attchk')&&U.endForm){const F=U.endForm,u=t.dataset.u;if(t.checked)F.att.add(u);else{F.att.delete(u);for(const r of F.rows)r.pl.delete(u)}render(true)}
  if(t.id==='histmore'){U.histMore=t.checked;render(true)}
  if(t.classList.contains('hchk'))run(async()=>{try{await histSet(Number(t.dataset.i),Number(t.dataset.p),t.dataset.u,t.checked)}finally{render(true)}});
 });
