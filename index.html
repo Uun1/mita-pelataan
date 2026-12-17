@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sl0rid8z0Zvo5AnDbBmOdca81eExBDJKeXkRILrVRBY=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.steamstatic.com; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-sOXgJ8xQXr+SBq+8vasxu/zMEjLlYdqana6uOxCusW8=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.steamstatic.com; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mitä pelataan?</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -105,6 +105,11 @@ a.linkcard{color:inherit;text-decoration:none;cursor:pointer}
 a.bcard.linkcard:hover{border-color:var(--hot)}a.bcard.linkcard:hover b{text-decoration:underline;text-underline-offset:3px}
 a.gi.linkcard:hover{border-color:var(--c)}
 .ext{font-size:13px;color:var(--mute);font-weight:500}
+.plf{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:10px 0}
+.plf label{display:inline-flex;align-items:center;gap:8px;font-weight:500}
+.plf select{min-height:40px;padding:6px 10px}
+.plrow{display:flex;gap:12px;flex-wrap:wrap}.plrow label{display:grid;gap:4px}
+input[type=number]{min-height:44px;width:110px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 12px;font:inherit}
 .hlist{display:grid;gap:6px;margin:8px 0}
 .hrow{display:flex;align-items:center;gap:12px}
 .hrow b{font-size:15px}
@@ -244,7 +249,7 @@ const VIEWS=['tanaan','oma','porukka','historia','yllapito'];
 let sb=null;
 const S={uid:null,user:null,member:false,admin:false,active:new Set(),off:0,ready:false,
  pelit:new Map(),kartat:new Map(),jono:null,illat:[],ip:[]};
-const U={edit:null,draft:null,endForm:null,histEdit:null,groupFilter:null,viewPerson:null,editNick:false,copyText:'',
+const U={plN:null,catMissing:false,edit:null,draft:null,endForm:null,histEdit:null,groupFilter:null,viewPerson:null,editNick:false,copyText:'',
  catEdit:null,catQ:'',mergeFrom:null,mergeTo:null,histMore:false,busy:false};
 const PK={};
 const dirty=new Set();
@@ -396,7 +401,7 @@ async function checkOwnExpiry(){const k=myK();if(!k||!expired(k))return;const g=
 function pkState(ctx){return PK[ctx]||(PK[ctx]={q:'',steam:null,err:false,seq:0,manual:null})}
 function pkBox(ctx,ph){const st=pkState(ctx);
  return `<div class="pk"><input type="text" class="pkin" data-ctx="${ctx}" placeholder="${esc(ph)}" aria-label="${esc(ph)}" maxlength="100" autocomplete="off" value="${esc(st.q)}"><div class="pkres" id="pkr-${ctx}" aria-live="polite">${pkRes(ctx)}</div></div>`}
-function pkItem(ctx,id,extra){const im=gimg(id);return `<button class="pkrow" data-act="pkpick" data-ctx="${ctx}" data-id="${id}">${im?`<img src="${esc(im)}" alt="" loading="lazy">`:''}<span>${esc(gname(id))}${extra||''}</span></button>`}
+function pkItem(ctx,id,extra){if(ctx==='pick'&&U.plN!=null&&plFit(id,U.plN)===false)extra=(extra||'')+` <small class="mute">(ei sovi ${U.plN} pelaajalle)</small>`;const im=gimg(id);return `<button class="pkrow" data-act="pkpick" data-ctx="${ctx}" data-id="${id}">${im?`<img src="${esc(im)}" alt="" loading="lazy">`:''}<span>${esc(gname(id))}${extra||''}</span></button>`}
 function pkRes(ctx){const st=pkState(ctx),q=st.q.trim();
  if(ctx==='steamlink'){if(q.length<2)return '';if(st.steam===null)return '<div class="pkhead">Haetaan Steamista…</div>';if(st.err)return '<div class="pkhead">Steam-haku ei vastannut. Yritä hetken päästä uudelleen.</div>';
   if(!st.steam.length)return '<div class="pkhead">Steamista ei löytynyt mitään tällä nimellä. Kokeile toista hakusanaa.</div>';
@@ -494,12 +499,13 @@ function vTanaan(){const me=S.uid,here=isHere(me),pr=present(),d=dayOf(me),p=pic
 function draftHtml(p){
  if(!U.draft)U.draft={ids:p.st==='done'?[...p.games]:[]};
  const D=U.draft,n=D.ids.length;
- const mine=games(S.uid).filter(g=>(g.c==='hot'||g.c==='ok')&&!D.ids.includes(g.p)).sort((a,b)=>score(b.p)-score(a.p)||CT[b.c].s-CT[a.c].s).slice(0,8);
- const fg=forgotten().filter(f=>!D.ids.includes(f.g)&&!mine.some(g=>g.p===f.g)).slice(0,6);
+ const mine=games(S.uid).filter(g=>(g.c==='hot'||g.c==='ok')&&!D.ids.includes(g.p)&&plShow(g.p)).sort((a,b)=>score(b.p)-score(a.p)||CT[b.c].s-CT[a.c].s).slice(0,8);
+ const fg=forgotten().filter(f=>!D.ids.includes(f.g)&&!mine.some(g=>g.p===f.g)&&plShow(f.g)).slice(0,6);
  let h=`<p style="margin:12px 0 0">Valitse 2–5 peliä, joita haluat pelata tänään.</p>
  <div class="chosen">${n?D.ids.map(id=>`<span class="chip c-hot" data-g="${id}">${thumb(id,'ct')}${esc(gname(id))}<button class="x" data-act="unpick" data-id="${id}" aria-label="Poista ${esc(gname(id))}">×</button></span>`).join(''):'<span class="mute sm">Ei vielä valittuja pelejä.</span>'}</div>`;
- if(n<5){h+=pkBox('pick','Hae peliä nimellä');
-  if(mine.length)h+=`<div class="sugg"><p class="sm mute">Omista peleistäsi, paikalla oleville sopivimmat ensin</p>${mine.map(g=>`<button class="chip c-${g.c}" data-act="addpick" data-id="${g.p}" data-g="${g.p}">${thumb(g.p,'ct')}${esc(gname(g.p))}</button>`).join('')}</div>`;
+ if(n<5){h+=pkBox('pick','Hae peliä nimellä')+plFilter();
+  if(!mine.length&&!fg.length&&U.plN!=null)h+=`<p class="sm mute">Ehdotuksissa ei ole pelejä, joita voi pelata ${U.plN} pelaajalla.</p>`;
+  if(mine.length)h+=`<div class="sugg"><p class="sm mute">Omista peleistäsi, paikalla oleville sopivimmat ensin</p>${mine.map(g=>`<button class="chip c-${g.c}" data-act="addpick" data-id="${g.p}" data-g="${g.p}">${thumb(g.p,'ct')}${esc(gname(g.p))}${plText(g.p)?` <small>${plText(g.p)}</small>`:''}</button>`).join('')}</div>`;
   if(fg.length)h+=`<div class="sugg"><p class="sm mute">Unohdetut suosikit: monen kartalla innostavia, ei pelattu 3 kuukauteen</p>${fg.map(f=>`<button class="chip ghost c-hot" data-act="addpick" data-id="${f.g}" data-g="${f.g}">${thumb(f.g,'ct')}${esc(gname(f.g))} <small>${f.n} innostuu</small></button>`).join('')}</div>`}
  h+=`<div class="btns"><button class="pri" data-act="publish" ${n>=2&&n<=5?'':'disabled'}>Julkaise illan pelit (${n}/5)</button>${p.st==='done'?'<button data-act="canceldraft">Peruuta</button>':'<button data-act="skip">Ohita vuoroni</button>'}</div>
  <p class="sm mute">${p.st==='done'?'':'Ohittaminen antaa valinnan seuraavalle paikalla olevalle, eikä paikkasi jonossa muutu. '}Siirryt jonon loppuun vasta, kun ilta merkitään pelatuksi.</p>`;
@@ -571,7 +577,16 @@ function editorHtml(){const E=U.edit,s=suggest(E.a),chosen=E.c;
 function resHtml(){const s=suggest(U.edit.a);
  if(!s)return '<p style="margin:0">Vastaa ensimmäiseen kysymykseen, niin saat ehdotuksen.</p>';
  return `<div><b>Ehdotus:</b> <span class="chip c-${s.c}" style="min-height:32px">${CT[s.c].t}</span> <button class="linkbtn" data-act="lvl" data-k="${s.c}">Valitse tämä</button></div><ul>${s.why.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`}
-function gItem(g,c,editable){const im=gimg(g.p),nm=gname(g.p),m=[g.own?'':'ei omista',g.wait?'odottaa parempia aikoja':''].filter(Boolean);
+/* Pelaajamäärä ja sen suodatin */
+function plText(id){const g=S.pelit.get(resolve(id));if(!g)return '';const a=g.pelaajat_min,b=g.pelaajat_max;
+ if(a==null&&b==null)return '';if(a!=null&&b!=null)return a===b?(a===1?'1 pelaaja':a+' pelaajaa'):`${a}–${b} pelaajaa`;return b!=null?`enintään ${b} pelaajaa`:`vähintään ${a} pelaajaa`}
+function plFit(id,n){const g=S.pelit.get(resolve(id));if(!g)return null;const a=g.pelaajat_min,b=g.pelaajat_max;if(a==null&&b==null)return null;return (a==null||a<=n)&&(b==null||n<=b)}
+const plShow=id=>U.plN==null||plFit(id,U.plN)!==false;
+const PLN=[1,2,3,4,5,6,7,8,9,10,12,16];
+function plFilter(){const on=U.plN!=null;
+ return `<div class="plf"><label>Pelaajia <select class="plsel" aria-label="Näytä pelit pelaajamäärän mukaan"><option value="">kaikki</option>${PLN.map(n=>`<option value="${n}" ${U.plN===n?'selected':''}>${n}</option>`).join('')}</select></label>${on?`<button class="linkbtn" data-act="plclear">Näytä kaikki</button><span class="sm mute">Näytetään pelit, joita voi pelata ${U.plN} pelaajalla. Pelit, joille ei ole merkitty pelaajamäärää, näkyvät merkinnällä "pelaajamäärä ?".</span>`:''}</div>`}
+function plMeta(id){const t=plText(id);if(t)return t;return U.plN!=null?'pelaajamäärä ?':''}
+function gItem(g,c,editable){const im=gimg(g.p),nm=gname(g.p),m=[plMeta(g.p),g.own?'':'ei omista',g.wait?'odottaa parempia aikoja':''].filter(Boolean);
  const inner=`${thumb(g.p)}<span class="gt"><span class="gn">${esc(nm)}</span>${m.length?`<span class="gm">${m.join(' · ')}</span>`:''}</span>`;
  return editable?`<button class="gi c-${c}" data-act="edit" data-drag="1" data-g="${g.p}" data-id="${g.p}">${inner}</button>`:(steamUrl(g.p)?`<a class="gi c-${c} linkcard" data-g="${g.p}" ${LNK(steamUrl(g.p))}>${inner}</a>`:`<div class="gi c-${c}" data-g="${g.p}">${inner}</div>`)}
 function mapHtml(list,editable){
@@ -616,7 +631,9 @@ function vOma(){const k=myK()||{},mine=games(S.uid),inMap=new Set(mine.map(g=>g.
   h+='</div>'}
  if(U.edit)h+=editorHtml();
  h+=mine.length?'<p class="sm mute">Raahaa peli toiseen laatikkoon vaihtaaksesi sen tasoa. Puhelimella pidä sormea hetki pelin päällä ja raahaa sitten. Napauttamalla voit myös muokata peliä tai poistaa sen.</p>':'<p class="mute">Kartta on tyhjä. Kartta on vapaaehtoinen, mutta sen avulla porukka näkee, mitkä pelit sopivat kaikille.</p>';
- h+=mapHtml(mine,true);
+ h+=plFilter();const shown=mine.filter(g=>plShow(g.p));
+ if(U.plN!=null&&shown.length<mine.length){const n=mine.length-shown.length;h+=`<p class="sm mute" style="margin:4px 0 8px">${n===1?'1 peli piilotettu, koska se ei sovi':n+' peliä piilotettu, koska ne eivät sovi'} ${U.plN} pelaajalle.</p>`}
+ h+=mapHtml(shown,true);
  h+=`<div class="btns"><button data-act="copy">Kopioi kartta Discordiin</button></div>${U.copyText?`<textarea readonly>${esc(U.copyText)}</textarea>`:''}`;
  return h}
 
@@ -625,17 +642,17 @@ function vPorukka(){
  const people=[...S.kartat.keys()].filter(u=>isActive(u)&&games(u).length);
  const nHere=people.filter(isHere).length,gf=U.groupFilter===null?nHere>=2:U.groupFilter;
  const ppl=gf?people.filter(isHere):people;
- const G=new Map();for(const u of ppl)for(const g of games(u)){if(!G.has(g.p))G.set(g.p,[]);G.get(g.p).push({u,c:g.c,own:!!g.own})}
+ const G=new Map();for(const u of ppl)for(const g of games(u)){if(!plShow(g.p))continue;if(!G.has(g.p))G.set(g.p,[]);G.get(g.p).push({u,c:g.c,own:!!g.own})}
  const rows=[...G].map(([p,r])=>{const sc=r.reduce((s,x)=>s+CT[x.c].s,0),own=r.filter(x=>x.own).length,int=r.filter(x=>x.c==='hot'||x.c==='ok').length;
   return {p,r,sc,own,int,all:r.length===ppl.length&&int===ppl.length}}).sort((a,b)=>(b.sc-a.sc)||gname(a.p).localeCompare(gname(b.p),'fi'));
  const top=rows.filter(r=>r.int>=2).slice(0,3);
  const rh=rows.map(r=>{const tags=[];if(r.all)tags.push('<span class="badge good">Kaikille käy</span>');if(r.int>=2&&r.own<r.int)tags.push('<span class="badge">Yhteisostoehdokas</span>');
-  return `<div class="row"><div class="rg" data-g="${r.p}">${gLink(r.p,thumb(r.p,'rt'))}<div><div class="g">${gLink(r.p,esc(gname(r.p)))}</div><div class="sm mute">Omistaa ${r.own}/${r.r.length} · arvioinut ${r.r.length}/${ppl.length}</div></div></div><div><div class="stack" aria-hidden="true">${CATS.map(c=>{const n=r.r.filter(x=>x.c===c.k).length;return n?`<span class="c-${c.k}" style="flex:${n}"></span>`:''}).join('')}</div><div class="grps">${CATS.map(c=>{const ns=r.r.filter(x=>x.c===c.k);return ns.length?`<span class="grp c-${c.k}"><i></i><span><b>${c.t}:</b> ${ns.map(x=>esc(nick(x.u))).join(', ')}</span></span>`:''}).join('')}</div></div><div class="tags">${tags.join('')}</div></div>`}).join('');
+  return `<div class="row"><div class="rg" data-g="${r.p}">${gLink(r.p,thumb(r.p,'rt'))}<div><div class="g">${gLink(r.p,esc(gname(r.p)))}</div><div class="sm mute">${plMeta(r.p)?plMeta(r.p)+' · ':''}Omistaa ${r.own}/${r.r.length} · arvioinut ${r.r.length}/${ppl.length}</div></div></div><div><div class="stack" aria-hidden="true">${CATS.map(c=>{const n=r.r.filter(x=>x.c===c.k).length;return n?`<span class="c-${c.k}" style="flex:${n}"></span>`:''}).join('')}</div><div class="grps">${CATS.map(c=>{const ns=r.r.filter(x=>x.c===c.k);return ns.length?`<span class="grp c-${c.k}"><i></i><span><b>${c.t}:</b> ${ns.map(x=>esc(nick(x.u))).join(', ')}</span></span>`:''}).join('')}</div></div><div class="tags">${tags.join('')}</div></div>`}).join('');
  if(!U.viewPerson||!people.includes(U.viewPerson))U.viewPerson=people[0]||null;
- return `<h2>Porukan kartta</h2><label class="check"><input type="checkbox" id="gf" ${gf?'checked':''}> Vain tänään paikalla olevat (${nHere})</label>
+ return `<h2>Porukan kartta</h2><label class="check"><input type="checkbox" id="gf" ${gf?'checked':''}> Vain tänään paikalla olevat (${nHere})</label>${plFilter()}
  ${ppl.length?`<p style="margin:6px 0 0;font-weight:500">Parhaat ehdokkaat</p><div class="bcards">${top.length?top.map((r,i)=>bcard(r.p,`${r.int}/${ppl.length} kiinnostuu · omistaa ${r.own}/${r.r.length}`,`<span class="rank">${i+1}</span>`)).join(''):'<span class="mute sm">Ei vielä peliä, joka kiinnostaisi ainakin kahta.</span>'}</div><p class="sm mute">Järjestys tulee kaikkien tasoista: "Innostaa nyt" nostaa peliä eniten ja "Ei kiinnosta" laskee sitä. Parhaissa ehdokkaissa peli kiinnostaa ainakin kahta.</p>${rh}`
   :`<p class="mute">${gf?'Kukaan karttansa tehneistä ei ole merkinnyt olevansa tänään paikalla.':'Kukaan ei ole vielä tehnyt karttaa.'}</p>`}
- <h2>Kaikkien kartat</h2>${people.length?`<div class="people">${people.map(u=>`<button data-act="person" data-u="${esc(u)}" aria-pressed="${u===U.viewPerson}">${esc(nick(u))}</button>`).join('')}</div>${U.viewPerson?mapHtml(games(U.viewPerson),false):''}`:'<p class="mute">Ei vielä karttoja.</p>'}`}
+ <h2>Kaikkien kartat</h2>${people.length?`<div class="people">${people.map(u=>`<button data-act="person" data-u="${esc(u)}" aria-pressed="${u===U.viewPerson}">${esc(nick(u))}</button>`).join('')}</div>${U.viewPerson?mapHtml(games(U.viewPerson).filter(g=>plShow(g.p)),false):''}`:'<p class="mute">Ei vielä karttoja.</p>'}`}
 
 /* Historia */
 function vHistoria(){const il=[...S.illat].sort((a,b)=>b.paiva.localeCompare(a.paiva)||b.id-a.id),c=cutoff(),pm=playedOf();
@@ -692,13 +709,13 @@ async function histSet(iid,g,u,on){
 /* Ylläpito */
 function vYllapito(){if(!S.admin)return '<p class="mute">Vain ylläpitäjälle.</p>';
  return `<h2>Pelikatalogi</h2><p class="sm mute" style="margin-top:-4px">Korjaa nimiä, lisää lempinimiä ja yhdistä tuplat. Yhdistetyn pelin kartat ja historia siirtyvät oikealle pelille.</p>
- <input type="text" id="catq" placeholder="Suodata nimellä" value="${esc(U.catQ)}" style="max-width:360px"><div id="catlist">${catList()}</div>`}
+ <input type="text" id="catq" placeholder="Suodata nimellä" value="${esc(U.catQ)}" style="max-width:360px"> <label class="check"><input type="checkbox" id="catmissing" ${U.catMissing?'checked':''}> Vain pelit, joilta puuttuu pelaajamäärä</label><div id="catlist">${catList()}</div>`}
 function catList(){const q=norm(U.catQ);
- const live=[...S.pelit.values()].filter(g=>g.yhdistetty_id==null&&(!q||namesOf(g).some(n=>norm(n).includes(q)))).sort((a,b)=>a.nimi.localeCompare(b.nimi,'fi'));
+ const live=[...S.pelit.values()].filter(g=>g.yhdistetty_id==null&&(!q||namesOf(g).some(n=>norm(n).includes(q)))&&(!U.catMissing||(g.pelaajat_min==null&&g.pelaajat_max==null))).sort((a,b)=>a.nimi.localeCompare(b.nimi,'fi'));
  const merged=[...S.pelit.values()].filter(g=>g.yhdistetty_id!=null&&(!q||namesOf(g).some(n=>norm(n).includes(q))));
- let h=live.map(g=>{const im=imgOk(g.kuva)?g.kuva:null;let r=`<div class="catrow">${im?`<img src="${esc(im)}" alt="">`:''}<div class="g">${esc(g.nimi)}${g.aliakset&&g.aliakset.length?`<div class="sm mute">Lempinimet: ${g.aliakset.map(esc).join(', ')}</div>`:''}${g.steam_appid!=null?`<div class="sm mute">Steam ${esc(g.steam_appid)}</div>`:'<div class="sm mute">Lisätty käsin</div>'}</div><button data-act="catedit" data-id="${g.id}">Muokkaa</button><button data-act="mergestart" data-id="${g.id}">Yhdistä toiseen</button>${g.steam_appid==null?`<button data-act="slstart" data-id="${g.id}">Liitä Steamiin</button>`:''}`;
+ let h=live.map(g=>{const im=imgOk(g.kuva)?g.kuva:null;let r=`<div class="catrow">${im?`<img src="${esc(im)}" alt="">`:''}<div class="g">${esc(g.nimi)}${g.aliakset&&g.aliakset.length?`<div class="sm mute">Lempinimet: ${g.aliakset.map(esc).join(', ')}</div>`:''}<div class="sm mute">${plText(g.id)||'Pelaajamäärä puuttuu'} · ${g.steam_appid!=null?`Steam ${esc(g.steam_appid)}`:'lisätty käsin'}</div></div><button data-act="catedit" data-id="${g.id}">Muokkaa</button><button data-act="mergestart" data-id="${g.id}">Yhdistä toiseen</button>${g.steam_appid==null?`<button data-act="slstart" data-id="${g.id}">Liitä Steamiin</button>`:''}`;
   if(U.steamLinkFor===g.id)r+=`<div class="catform"><p class="sm" style="margin:0">Hae <b>${esc(g.nimi)}</b> Steamista. Liittämisen jälkeen pelillä on kuvat ja Steam-linkki.</p>${pkBox('steamlink','Pelin nimi Steamissä')}<div class="btns" style="margin:0"><button data-act="slcancel">Peruuta</button></div></div>`;
-  if(U.catEdit===g.id)r+=`<div class="catform"><label class="sm">Nimi<input type="text" id="ce-nimi" maxlength="100" value="${esc(g.nimi)}"></label><label class="sm">Lempinimet pilkulla erotettuna<input type="text" id="ce-al" maxlength="300" value="${esc((g.aliakset||[]).join(', '))}"></label><div class="btns" style="margin:0"><button class="pri" data-act="catsave" data-id="${g.id}">Tallenna</button><button data-act="catcancel">Peruuta</button></div></div>`;
+  if(U.catEdit===g.id)r+=`<div class="catform"><label class="sm">Nimi<input type="text" id="ce-nimi" maxlength="100" value="${esc(g.nimi)}"></label><label class="sm">Lempinimet pilkulla erotettuna<input type="text" id="ce-al" maxlength="300" value="${esc((g.aliakset||[]).join(', '))}"></label><div class="plrow"><label class="sm">Pelaajia vähintään<input type="number" id="ce-min" min="1" max="100" inputmode="numeric" value="${g.pelaajat_min??''}"></label><label class="sm">enintään<input type="number" id="ce-max" min="1" max="100" inputmode="numeric" value="${g.pelaajat_max??''}"></label></div><p class="sm mute" style="margin:0">Jätä tyhjäksi, jos rajaa ei ole. Esimerkiksi 1 ja 4 tarkoittaa 1–4 pelaajaa.</p><div class="btns" style="margin:0"><button class="pri" data-act="catsave" data-id="${g.id}">Tallenna</button><button data-act="catcancel">Peruuta</button></div></div>`;
   if(U.mergeFrom===g.id){r+=`<div class="catform"><p class="sm" style="margin:0">Yhdistä <b>${esc(g.nimi)}</b> peliin:</p>${U.mergeTo!=null?`<p style="margin:0"><b>${esc(gname(U.mergeTo))}</b> <button class="linkbtn" data-act="mergeclear">Vaihda</button></p><div class="btns" style="margin:0"><button class="pri" data-act="mergedo" data-id="${g.id}">Yhdistä</button><button data-act="mergecancel">Peruuta</button></div>`:pkBox('merge','Hae peli, johon tämä yhdistetään')+'<div class="btns" style="margin:0"><button data-act="mergecancel">Peruuta</button></div>'}</div>`}
   return r+'</div>'}).join('')||'<p class="mute">Ei pelejä.</p>';
  if(merged.length)h+=`<h3>Yhdistetyt</h3>${merged.map(g=>`<div class="catrow"><div class="g">${esc(g.nimi)} <span class="mute">→ ${esc(gname(g.id))}</span></div><button data-act="unmerge" data-id="${g.id}">Peru yhdistäminen</button></div>`).join('')}`;
@@ -727,7 +744,7 @@ let HV=null;
 function hoverHide(){if(HV){clearTimeout(HV.t);HV=null}const h=$('#hover');if(h&&!h.hidden){h.hidden=true;h.innerHTML=''}}
 function hoverShow(el){const id=resolve(Number(el.dataset.g)),g=S.pelit.get(id);if(!g||!document.contains(el))return;const h=$('#hover'),bn=bannerOf(id);
  const lv=CATS.map(c=>{const us=[...S.kartat.keys()].filter(u=>isActive(u)&&lvlOf(u,id)===c.k).sort((a,b)=>nick(a).localeCompare(nick(b),'fi'));return us.length?`<span class="grp c-${c.k}"><i></i><span><b>${c.t}:</b> ${us.map(u=>esc(nick(u))).join(', ')}</span></span>`:''}).join('');
- wantHeader(bn);h.innerHTML=`${bn?`<img class="hvimg" src="${esc(bn.src)}" data-alt="${esc(bn.alt)}" data-app="${bn.app}" alt="">`:''}<div class="hvb"><b>${esc(g.nimi)}</b>${lv?`<div class="grps hvlv">${lv}</div>`:''}${bn?'':'<div class="sm mute">Ei Steamissä</div>'}</div>`;
+ wantHeader(bn);h.innerHTML=`${bn?`<img class="hvimg" src="${esc(bn.src)}" data-alt="${esc(bn.alt)}" data-app="${bn.app}" alt="">`:''}<div class="hvb"><b>${esc(g.nimi)}</b>${plText(id)?`<div class="sm mute">${plText(id)}</div>`:''}${lv?`<div class="grps hvlv">${lv}</div>`:''}${bn?'':'<div class="sm mute">Ei Steamissä</div>'}</div>`;
  h.hidden=false;const r=el.getBoundingClientRect(),w=h.offsetWidth,hh=h.offsetHeight,W=innerWidth,Hh=innerHeight;
  let x=r.right+12;if(x+w>W-8)x=r.left-12-w;if(x<8)x=Math.min(Math.max(8,r.left),W-w-8);
  let y=r.top+r.height/2-hh/2;if(x>=r.left&&x<r.right){y=r.bottom+8;if(y+hh>Hh-8)y=r.top-8-hh}y=Math.min(Math.max(8,y),Hh-hh-8);
@@ -831,11 +848,15 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   catcancel:()=>{U.catEdit=null;render(true)},
   catsave:()=>run(async()=>{const nimi=($('#ce-nimi').value||'').trim().slice(0,100).trim();if(!nimi){toast('Nimi puuttuu.');return}
    const al=uniq(($('#ce-al').value||'').split(',').map(x=>x.trim().slice(0,100).trim()).filter(x=>x&&x.toLowerCase()!==nimi.toLowerCase()));
-   const r=await sb.from('pelit').update({nimi,aliakset:al}).eq('id',id);if(r.error){toast(r.error.code==='23505'?'Samanniminen peli on jo katalogissa. Yhdistä pelit mieluummin.':errMsg(r.error));return}
+   const pn=s=>{s=String(s||'').trim();if(!s)return null;const n=Number(s);return Number.isInteger(n)&&n>=1&&n<=100?n:NaN};const mn=pn($('#ce-min').value),mx=pn($('#ce-max').value);
+   if(Number.isNaN(mn)||Number.isNaN(mx)){toast('Pelaajamäärän pitää olla kokonaisluku väliltä 1–100.');return}
+   if(mn!=null&&mx!=null&&mn>mx){toast('Vähimmäismäärä ei voi olla suurempi kuin enimmäismäärä.');return}
+   const r=await sb.from('pelit').update({nimi,aliakset:al,pelaajat_min:mn,pelaajat_max:mx}).eq('id',id);if(r.error){toast(r.error.code==='23505'?'Samanniminen peli on jo katalogissa. Yhdistä pelit mieluummin.':errMsg(r.error));return}
    U.catEdit=null;await loadT('pelit');render(true);toast('Peli tallennettu.')}),
   mergestart:()=>{U.mergeFrom=U.mergeFrom===id?null:id;U.mergeTo=null;U.catEdit=null;PK.merge=undefined;render(true)},
   slstart:()=>{U.steamLinkFor=U.steamLinkFor===id?null:id;U.catEdit=null;U.mergeFrom=null;const g=S.pelit.get(id);if(U.steamLinkFor&&g){PK.steamlink={q:g.nimi,steam:null,err:false,seq:1,manual:null};steamSearch('steamlink',1)}render(true)},
   slcancel:()=>{U.steamLinkFor=null;PK.steamlink=undefined;render(true)},
+  plclear:()=>{U.plN=null;render(true)},
   mergeclear:()=>{U.mergeTo=null;render(true)},
   mergecancel:()=>{U.mergeFrom=null;U.mergeTo=null;render(true)},
   mergedo:()=>run(async()=>{const from=id,to=resolve(U.mergeTo);if(to===from||resolve(to)===from){toast('Peliä ei voi yhdistää itseensä.');return}
@@ -858,6 +879,8 @@ document.addEventListener('change',e=>{const t=e.target;if(!S.ready)return;
  if(t.id==='gown'&&U.edit)U.edit.own=t.checked;
  if(t.id==='gwait'&&U.edit)U.edit.wait=t.checked;
  if(t.id==='gf'){U.groupFilter=t.checked;render(true)}
+ if(t.classList.contains('plsel')){U.plN=t.value?Number(t.value):null;render(true)}
+ if(t.id==='catmissing'){U.catMissing=t.checked;const l=$('#catlist');if(l)l.innerHTML=catList()}
  if(t.id==='voim')run(async()=>{await saveMap({voimassa:t.value});render(true);toast(t.value==='aina'?'Kartta on nyt aina voimassa.':`Kartan voimassaolo: ${VOIM[t.value]}. Aika laskettiin uudelleen tästä hetkestä.`)});
  if(t.id==='klo')run(async()=>{const v=/^\d{2}:\d{2}$/.test(t.value)?t.value:'';await saveDay({klo:v});render(true)});
  if(t.classList.contains('plchk')&&U.endForm){const r=U.endForm.rows.find(x=>x.p===Number(t.dataset.p));if(r){if(t.checked)r.pl.add(t.dataset.u);else r.pl.delete(t.dataset.u)}}
