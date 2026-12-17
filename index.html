@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PhU6MJxAxqm3Ev3SPne1E9eShocOguldEJr/0ve8lq4=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.steamstatic.com; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5zHCtcYA8eHE9Wi7yu1CBuCwuyZHMschoB+KXThsFsQ=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src https://*.steamstatic.com; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mitä pelataan?</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -236,6 +236,18 @@ textarea{width:100%;min-height:140px;font:14px/1.5 ui-monospace,monospace;border
 @media (max-width:520px){.cal{gap:3px}.calday{min-height:58px;padding:4px}.calday .cdn{font-size:14px}.cdc{font-size:11px;gap:0 3px}.cp{display:none}.kommrow{flex-direction:column}}
 .whos li b{font-size:16px}.lg-open{border:0;border-bottom:3px solid var(--hot);border-radius:0;height:12px}
 .backlog-info{margin:16px 0 0}.endrow.att{background:var(--soft)}
+.sbar{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 16px;margin-top:16px}.sbar>:first-child{flex:1 1 280px;max-width:520px}.sbar .plf{margin:0}
+.shead{margin:22px 0 4px;font-size:18px;display:flex;align-items:baseline;gap:10px}
+.scards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.scard{position:relative;display:flex;flex-direction:column;align-items:stretch;padding:0;margin:0;border-radius:12px;overflow:hidden;background:var(--bg);border:2px solid var(--line);text-align:start;min-height:0;cursor:pointer;color:inherit;font:inherit}
+.scard:hover:not(:disabled){border-color:color-mix(in srgb,var(--hot) 55%,var(--line))}
+.scard.on{border-color:var(--hot);background:color-mix(in srgb,var(--hot) 10%,var(--bg))}
+.scard:disabled{opacity:.45;cursor:not-allowed}
+.scard .sb{display:flex;flex-direction:column;gap:3px;padding:8px 10px 10px}
+.scard .sn{font-size:15px;line-height:1.25}.scard .sx{color:var(--mute);line-height:1.3}
+.scheck{position:absolute;top:8px;right:8px;width:30px;height:30px;border-radius:50%;background:var(--hot);color:#fff;display:grid;place-items:center;font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.cnum{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.25);font-size:12px;font-weight:700}
+@media(max-width:520px){.scards{grid-template-columns:1fr 1fr;gap:8px}.scard .sn{font-size:14px}.scard .sx{font-size:12px}.scheck{width:26px;height:26px;top:6px;right:6px}}
 </style>
 </head>
 <body>
@@ -363,6 +375,13 @@ function games(u){const k=K(u);if(!k||expired(k))return [];return cleanGames(k.g
 const myK=()=>K(S.uid);
 function lvlOf(u,g){const x=games(u).find(y=>y.p===g);return x?x.c:null}
 function score(g){let s=0;for(const u of present()){const c=lvlOf(u,g);if(c)s+=CT[c].s}return s}
+// Porukan ehdotukset: tänään mukana olevien keskiarvo vähintään "Ihan ok" (2). Keskiarvo lasketaan niistä, joiden kartalla peli on.
+function groupSuggest(){const pr=present(),m=new Map();
+ for(const u of pr)for(const g of games(u)){const e=m.get(g.p)||{g:g.p,sum:0,n:0,hot:0};e.sum+=CT[g.c].s;e.n++;if(g.c==='hot')e.hot++;m.set(g.p,e)}
+ return [...m.values()].map(e=>({...e,avg:e.sum/e.n,of:pr.length})).filter(e=>e.avg>=2&&plShow(e.g))
+  .sort((a,b)=>b.sum-a.sum||b.avg-a.avg||gname(a.g).localeCompare(gname(b.g),'fi'))}
+const avgText=a=>a.toFixed(1).replace('.',',');
+const avgLabel=a=>a>=2.5?'Innostaa nyt':'Ihan ok';
 
 /* ---------- historia ---------- */
 const illatMap=()=>new Map(S.illat.map(i=>[i.id,i]));
@@ -617,19 +636,23 @@ function backlogDayHtml(d){const pr=present(d),p=pickInfo(d);
 function lastEndHtml(){const L=S.jono&&S.jono.edellinen;if(!L||!isDate(L.ilta)||U.endForm||!isClosed(L.ilta))return '';
  if(!(S.admin||L.valitsija===S.uid||L.kirjaaja===S.uid))return '';
  return `<p class="sm mute lastend">Viimeksi kuitattu: ${fmtD(L.ilta)}, ${L.pelattu?`pelattuna${L.valitsija?` (${esc(nick(L.valitsija))} siirtyi jonon loppuun)`:''}`:'ilman pelejä'}. <button class="linkbtn" data-act="undoend">Peru kuittaus</button></p>`}
+function scard(id,meta,D){const on=D.ids.includes(id),full=D.ids.length>=5&&!on;
+ return `<button class="scard ${on?'on':''}" data-act="${on?'unpick':'addpick'}" data-id="${id}" data-g="${id}" aria-pressed="${on}" ${full?'disabled':''}>${bannerImg(id)}${on?'<span class="scheck" aria-hidden="true">✓</span>':''}<span class="sb"><b class="sn">${esc(gname(id))}</b>${(Array.isArray(meta)?meta:[meta]).map(x=>`<span class="sm sx">${x}</span>`).join('')}</span></button>`}
 function draftHtml(p){
  if(!U.draft)U.draft={ids:p.st==='done'?[...p.games]:[]};
- const D=U.draft,n=D.ids.length;
- const mine=games(S.uid).filter(g=>(g.c==='hot'||g.c==='ok')&&!D.ids.includes(g.p)&&plShow(g.p)).sort((a,b)=>score(b.p)-score(a.p)||CT[b.c].s-CT[a.c].s).slice(0,8);
- const fg=forgotten().filter(f=>!D.ids.includes(f.g)&&!mine.some(g=>g.p===f.g)&&plShow(f.g)).slice(0,6);
- let h=`<p style="margin:12px 0 0">Valitse 2–5 peliä, joita haluat pelata tänään.</p>
- <div class="chosen">${n?D.ids.map(id=>`<span class="chip c-hot" data-g="${id}">${thumb(id,'ct')}${esc(gname(id))}<button class="x" data-act="unpick" data-id="${id}" aria-label="Poista ${esc(gname(id))}">×</button></span>`).join(''):'<span class="mute sm">Ei vielä valittuja pelejä.</span>'}</div>`;
- if(n<5){h+=pkBox('pick','Hae peliä nimellä')+plFilter();
-  if(!mine.length&&!fg.length&&U.plN!=null)h+=`<p class="sm mute">Ehdotuksissa ei ole pelejä, joita voi pelata ${U.plN} pelaajalla.</p>`;
-  if(mine.length)h+=`<div class="sugg"><p class="sm mute">Omista peleistäsi, mukana oleville sopivimmat ensin</p>${mine.map(g=>`<button class="chip c-${g.c}" data-act="addpick" data-id="${g.p}" data-g="${g.p}">${thumb(g.p,'ct')}${esc(gname(g.p))}${plText(g.p)?` <small>${plText(g.p)}</small>`:''}</button>`).join('')}</div>`;
-  if(fg.length)h+=`<div class="sugg"><p class="sm mute">Unohdetut suosikit: monen kartalla innostavia, ei pelattu 3 kuukauteen</p>${fg.map(f=>`<button class="chip ghost c-hot" data-act="addpick" data-id="${f.g}" data-g="${f.g}">${thumb(f.g,'ct')}${esc(gname(f.g))} <small>${f.n} innostuu</small></button>`).join('')}</div>`}
- h+=`<div class="btns"><button class="pri" data-act="publish" ${n>=2&&n<=5?'':'disabled'}>Julkaise illan pelit (${n}/5)</button>${p.st==='done'?'<button data-act="canceldraft">Peruuta</button>':'<button data-act="skip">Ohita vuoroni</button>'}</div>
- <p class="sm mute">${p.st==='done'?'':'Ohittaminen antaa valinnan seuraavalle mukana olevalle, eikä paikkasi jonossa muutu. '}Siirryt jonon loppuun vasta, kun ilta kuitataan pelatuksi.</p>`;
+ const D=U.draft,n=D.ids.length,pr=present();
+ const sug=groupSuggest(),shown=U.suggAll?sug:sug.slice(0,20);
+ const fg=forgotten().filter(f=>!sug.some(e=>e.g===f.g)&&plShow(f.g)).slice(0,6);
+ let h=`<p style="margin:12px 0 0">Valitse 2–5 peliä, joita haluat pelata tänään. Napauta korttia valitaksesi tai poistaaksesi.</p>
+ <div class="chosen">${n?D.ids.map((id,i)=>`<span class="chip c-hot" data-g="${id}">${thumb(id,'ct')}${esc(gname(id))}<button class="x" data-act="unpick" data-id="${id}" aria-label="Poista ${esc(gname(id))}">×</button></span>`).join(''):'<span class="mute sm">Ei vielä valittuja pelejä.</span>'}</div>
+ <div class="btns"><button class="pri" data-act="publish" ${n>=2&&n<=5?'':'disabled'}>Julkaise illan pelit (${n}/5)</button>${p.st==='done'?'<button data-act="canceldraft">Peruuta</button>':'<button data-act="skip">Ohita vuoroni</button>'}</div>
+ <div class="sbar">${pkBox('pick','Hae mitä tahansa peliä nimellä')}${plFilter()}</div>`;
+ h+=`<h3 class="shead">Porukan suosikit tänään <span class="sm mute">${sug.length} peliä</span></h3><p class="sm mute" style="margin:0 0 8px">Pelit, joiden keskiarvo tänään mukana olevien (${pr.length}) kartoilla on vähintään "Ihan ok". Keskiarvo lasketaan niistä, joiden kartalla peli on. Ylimpänä pelit, joista porukka yhteensä innostuu eniten.</p>`;
+ if(!sug.length)h+=`<p class="mute">${U.plN!=null?`Yksikään vähintään "Ihan ok" -peli ei sovi ${U.plN} pelaajalle.`:'Mukana olevien kartoilla ei ole vielä pelejä, joiden keskiarvo on vähintään "Ihan ok". Hae peli nimellä.'}</p>`;
+ else{h+=`<div class="scards">${shown.map(e=>scard(e.g,[`${avgLabel(e.avg)} · ka. ${avgText(e.avg)}`,`${e.n}/${e.of} kartalla${plText(e.g)?' · '+plText(e.g):''}`],D)).join('')}</div>`;
+  if(sug.length>20)h+=`<div class="btns"><button data-act="suggall">${U.suggAll?'Näytä vain 20 parasta':`Näytä kaikki ${sug.length}`}</button></div>`}
+ if(fg.length)h+=`<h3 class="shead">Unohdetut suosikit</h3><p class="sm mute" style="margin:0 0 8px">Monen kartalla innostavia, ei pelattu 3 kuukauteen.</p><div class="scards">${fg.map(f=>scard(f.g,[`${f.n} innostuu`,plText(f.g)||''],D)).join('')}</div>`;
+ h+=`<p class="sm mute">${p.st==='done'?'':'Ohittaminen antaa valinnan seuraavalle mukana olevalle, eikä paikkasi jonossa muutu. '}Siirryt jonon loppuun vasta, kun ilta kuitataan pelatuksi.</p>`;
  return h}
 function votesHtml(p,here){const P=present().length,mv=votesOf(S.uid);
  let h=`<p style="margin:12px 0 0">${here?'Napauta pelejä, joita tulisit pelaamaan. Voit valita useamman.':'<b>Merkitse itsesi mukaan yltä, niin voit äänestää.</b>'}</p><div class="vcards">`;
@@ -963,6 +986,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   join:()=>run(async()=>{if(!(myK()&&myK().nick)){toast('Valitse ensin nimimerkki.');return}ok(await sb.rpc('liity_jonoon'));await loadT('jono');render(true)}),
   leave:()=>run(async()=>{ok(await sb.rpc('poistu_jonosta'));await loadT('jono');render(true)}),
   tail:()=>run(async()=>{ok(await sb.rpc('jonon_loppuun'));await loadT('jono');render(true)}),
+  suggall:()=>{U.suggAll=!U.suggAll;render(true)},
   addpick:()=>{if(U.draft&&!U.draft.ids.includes(id)&&U.draft.ids.length<5)U.draft.ids.push(id);render(true)},
   unpick:()=>{if(U.draft)U.draft.ids=U.draft.ids.filter(x=>x!==id);render(true)},
   editpicks:()=>{U.draft=null;const p=pickInfo();U.draft={ids:[...(p.games||[])]};render(true)},
