@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-2bZQlwKbpop5ZI3m6eYuppIKcK/vV3/DHL440ruMURU=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com https://cdn.discordapp.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yxdr9Tgk1lrtF+LCrI5XfMHZ3d7e9oa2wFlAHDdjGn0=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com https://cdn.discordapp.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mitä pelataan?</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&amp;display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#13111d);--ink:light-dark(#1b1720,#f2eff5);--mute:light-dark(#6b6470,#a39cb8);--line:light-dark(#e7e2ea,#2c2840);--soft:light-dark(#f6f3f7,#1c1929);--band:light-dark(#e2412a,#a92f1c);--hot:light-dark(#e2412a,#e5523b);--ok:light-dark(#2f6fd6,#4f8cf0);--meh:light-dark(#8a827b,#7d7580);--pakko:light-dark(#5f5568,#6a5f75);--no:light-dark(#2a2430,#574e60);--wish:light-dark(#b07a10,#d6a23a)}
+:root{color-scheme:dark;--bg:light-dark(#fff,#13111d);--ink:light-dark(#1b1720,#f2eff5);--mute:light-dark(#6b6470,#a39cb8);--line:light-dark(#e7e2ea,#2c2840);--soft:light-dark(#f6f3f7,#1c1929);--band:light-dark(#e2412a,#a92f1c);--hot:light-dark(#e2412a,#e5523b);--ok:light-dark(#2f6fd6,#4f8cf0);--meh:light-dark(#8a827b,#7d7580);--pakko:light-dark(#5f5568,#6a5f75);--no:light-dark(#2a2430,#574e60);--wish:light-dark(#b07a10,#d6a23a)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip}
@@ -1092,18 +1092,15 @@ function vOma(){const k=myK()||{},mine=allOf(S.uid),inMap=new Set(mine.map(g=>g.
  const arch=(Array.isArray(k.arkisto)?k.arkisto:[]).filter(a=>a&&CT[a.c]).map(a=>({p:resolve(a.p),c:a.c})).filter((a,i,l)=>!inMap.has(a.p)&&l.findIndex(x=>x.p===a.p)===i).reverse().slice(0,12);
  const seen=new Set([...inMap,...arch.map(a=>a.p)]);
  const rec=myRecent().filter(g=>!seen.has(g)).slice(0,10);for(const g of rec)seen.add(g);
- const cnt=new Map();for(const u of S.kartat.keys()){if(u===S.uid||!isActive(u))continue;for(const g of games(u))if(!seen.has(g.p))cnt.set(g.p,(cnt.get(g.p)||0)+1)}
- const oth=[...cnt].sort((a,b)=>b[1]-a[1]||gname(a[0]).localeCompare(gname(b[0]),'fi')).slice(0,12);for(const [g] of oth)seen.add(g);
  const since=km?Math.min(km,now()-30*DAY):now()-30*DAY;
  const fresh=[...S.pelit.values()].filter(g=>g.yhdistetty_id==null&&!seen.has(g.id)&&Date.parse(g.lisatty)>since).sort((a,b)=>Date.parse(b.lisatty)-Date.parse(a.lisatty)).slice(0,12).map(g=>g.id);
- if(arch.length||rec.length||oth.length||fresh.length){h+='<div class="quick">';
+ if(arch.length||rec.length||fresh.length){h+='<div class="quick">';
   if(fresh.length)h+=`<p>Uutta porukan katalogissa</p>${fresh.map(g=>`<button class="chip ghost c-hot" data-act="quick" data-id="${g}">${esc(gname(g))}</button>`).join('')}`;
   if(arch.length)h+=`<p>Aiemmin kartallasi</p>${arch.map(a=>`<button class="chip ghost c-${a.c}" data-act="quick" data-id="${a.p}">${esc(gname(a.p))}</button>`).join('')}`;
   if(rec.length)h+=`<p>Hiljattain pelaamasi</p>${rec.map(g=>`<button class="chip ghost c-meh" data-act="quick" data-id="${g}">${esc(gname(g))}</button>`).join('')}`;
-  if(oth.length)h+=`<p>Muiden kartoilla</p>${oth.map(([g,n])=>`<button class="chip ghost c-ok" data-act="quick" data-id="${g}">${esc(gname(g))} <small>${n}</small></button>`).join('')}`;
   h+='</div>'}
  if(U.edit)h+=editorHtml();
- h+=mine.length?'<p class="sm mute">Raahaa peli toiseen laatikkoon tai napauta sitä muokataksesi. Puhelimella pidä sormea hetki pelin päällä ja raahaa.':'<p class="mute">Kartta on tyhjä. Lisää ensimmäinen peli hakemalla sitä yltä tai napauttamalla ehdotusta.</p>';
+ h+=mine.length?'<p class="sm mute">Raahaa peli toiseen laatikkoon tai napauta sitä muokataksesi. Puhelimella pidä sormea hetki pelin päällä ja raahaa.':'<p class="mute">Kartta on tyhjä. Lisää ensimmäinen peli hakemalla sitä yltä.</p>';
  h+=plFilter();const shown=mine.filter(g=>plShow(g.p));
  if(U.plN!=null&&shown.length<mine.length){const n=mine.length-shown.length;h+=`<p class="sm mute" style="margin:4px 0 8px">${n===1?'1 peli piilotettu, koska se ei sovi':n+' peliä piilotettu, koska ne eivät sovi'} ${U.plN} pelaajalle.</p>`}
  h+=mapHtml(shown,true);
