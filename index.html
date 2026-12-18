@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-EhCNtIkx9ZAsLy9pu3E1N9Kb27rqS7yYp3uht4eiHFg=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-1TiODQ9pjWIWYke/nBbliyFhcW+gpRBiwJ/IPvf9C+o=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mitä pelataan?</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -1012,12 +1012,12 @@ async function histSet(iid,g,u,on){
 /* Ylläpito */
 function membersHtml(){const L=S.jasenet||[];
  let h=`<h2>Jäsenet <span class="sm mute">${L.length}</span></h2><p class="sm mute" style="margin-top:-4px">${S.owner?'Olet porukan omistaja. Vain sinä voit lisätä ja poistaa jäseniä sekä antaa ja poistaa moderaattorioikeuksia. Omia oikeuksiasi ei voi poistaa.':'Vain porukan omistaja voi lisätä ja poistaa jäseniä sekä muuttaa moderaattorioikeuksia.'} Moderaattorit voivat muokata pelikatalogia, kuitata iltoja ja korjata historiaa.</p>`;
- h+='<div class="members">'+L.map(m=>{const nk=m.user_id&&K(m.user_id)&&K(m.user_id).nick?K(m.user_id).nick:'',nm=m.nimi||nk||'Nimetön';
+ h+='<div class="members">'+L.map(m=>{const nk=m.user_id&&K(m.user_id)&&K(m.user_id).nick?K(m.user_id).nick:'',nm=nk||m.nimi||'Ei vielä nimimerkkiä';
   const role=m.omistaja?'<span class="badge hot">Omistaja</span>':m.moderaattori?'<span class="badge good">Moderaattori</span>':'';
   const acts=S.owner&&!m.omistaja?`<button data-act="memmod" data-did="${esc(m.discord_id)}" data-v="${m.moderaattori?'0':'1'}">${m.moderaattori?'Poista moderaattorioikeus':'Tee moderaattoriksi'}</button><button data-act="memdel" data-did="${esc(m.discord_id)}" data-name="${esc(nm)}">Poista jäsen</button>`:'';
-  return `<div class="catrow mrow"><div class="g"><b>${esc(nm)}</b> ${role}<div class="sm mute">${nk&&nk!==nm?'Nimimerkki '+esc(nk)+' · ':''}Discord-ID ${esc(m.discord_id)}${m.user_id?'':' · ei vielä kirjautunut'}</div></div>${acts}</div>`}).join('')+'</div>';
- if(S.owner)h+=`<div class="catform memadd"><b>Lisää jäsen</b><div class="plrow"><label class="sm">Discord-ID<input type="text" id="mem-id" inputmode="numeric" maxlength="22" placeholder="esim. 123456789012345678" autocomplete="off"></label><label class="sm">Nimi (valinnainen)<input type="text" id="mem-nimi" maxlength="40" placeholder="Kenen tunnus tämä on"></label></div><label class="check"><input type="checkbox" id="mem-mod"> Moderaattori</label>
- <p class="sm mute" style="margin:0">Kun kaveri kirjautuu sivulle ensimmäisen kerran, sivu näyttää hänelle hänen Discord-ID:nsä, jonka hän voi lähettää sinulle. Discord-ID on julkinen tunniste, ei salasana.</p><div class="btns" style="margin:0"><button class="pri" data-act="memadd">Lisää jäsen</button></div></div>`;
+  return `<div class="catrow mrow"><div class="g"><b>${esc(nm)}</b> ${role}<div class="sm mute">${m.nimi&&m.nimi!==nm?'Muistiinpano: '+esc(m.nimi)+' · ':''}Discord-ID ${esc(m.discord_id)}${m.user_id?'':' · ei vielä kirjautunut'}</div></div>${acts}</div>`}).join('')+'</div>';
+ if(S.owner)h+=`<div class="catform memadd"><b>Lisää jäsen</b><div class="plrow"><label class="sm">Discord-ID<input type="text" id="mem-id" inputmode="numeric" maxlength="22" placeholder="esim. 123456789012345678" autocomplete="off"></label><label class="sm">Muistiinpano (valinnainen)<input type="text" id="mem-nimi" maxlength="40" placeholder="Esim. kuka tämä on"></label></div><label class="check"><input type="checkbox" id="mem-mod"> Moderaattori</label>
+ <p class="sm mute" style="margin:0">Kun kaveri kirjautuu sivulle ensimmäisen kerran, sivu näyttää hänelle hänen Discord-ID:nsä, jonka hän voi lähettää sinulle. Discord-ID on julkinen tunniste, ei salasana. Jokainen valitsee itse nimimerkkinsä, jolla näkyy sivulla. Muistiinpano näkyy vain tässä listassa, kunnes kaveri on valinnut nimimerkin.</p><div class="btns" style="margin:0"><button class="pri" data-act="memadd">Lisää jäsen</button></div></div>`;
  h+=`<h2>Varmuuskopio</h2><p class="sm mute" style="margin-top:-4px">Lataa kaikki porukan tiedot (kartat, kalenteri, historia, katalogi, jono ja jäsenlista) yhtenä tiedostona. Säilytä se omalla koneellasi. Tiedosto sisältää jäsenten Discord-ID:t, joten älä jaa sitä julkisesti.</p><div class="btns"><button data-act="backup">Lataa varmuuskopio</button></div>`;
  return h}
 function vYllapito(){if(!S.admin)return '<p class="mute">Vain moderaattoreille.</p>';
@@ -1134,7 +1134,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   tail:()=>run(async()=>{ok(await sb.rpc('jonon_loppuun'));await loadT('jono');render(true)}),
   memadd:()=>run(async()=>{const did=($('#mem-id').value||'').replace(/\s+/g,''),nm=($('#mem-nimi').value||'').trim(),mod=$('#mem-mod').checked;
    if(!/^\d{15,22}$/.test(did)){toast('Discord-ID on 15–22 numeroa.');return}
-   ok(await sb.rpc('lisaa_jasen',{p_discord_id:did,p_nimi:nm||null,p_moderaattori:mod}));await Promise.all([loadJasenet(),loadTila()]);render(true);toast(`${nm||did} lisättiin jäseneksi${mod?' ja moderaattoriksi':''}.`)}),
+   ok(await sb.rpc('lisaa_jasen',{p_discord_id:did,p_nimi:nm||null,p_moderaattori:mod}));await Promise.all([loadJasenet(),loadTila()]);render(true);toast(`${nm?nm+' ('+did+')':did} lisättiin jäseneksi${mod?' ja moderaattoriksi':''}.`)}),
   memmod:()=>run(async()=>{const on=b.dataset.v==='1';ok(await sb.rpc('aseta_moderaattori',{p_discord_id:b.dataset.did,p_on:on}));await loadJasenet();render(true);toast(on?'Moderaattorioikeus annettu.':'Moderaattorioikeus poistettu.')}),
   memdel:()=>run(async()=>{const nm=b.dataset.name||'Jäsen';if(!window.confirm(`Poistetaanko ${nm} porukasta? Hän ei pääse enää sivulle, ja hänet poistetaan jonosta. Hänen karttansa ja historiansa säilyvät, ja hänet voi lisätä myöhemmin takaisin.`))return;
    ok(await sb.rpc('poista_jasen',{p_discord_id:b.dataset.did}));await Promise.all([loadJasenet(),loadTila(),loadT('jono')]);render(true);toast(`${nm} poistettiin porukasta.`)}),
