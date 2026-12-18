@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Xsh2GMTnrbIo1hKyrFqcKyVeSj9Tw6Gyq8okJ9yt5jM=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-68bc5D7h+23XszeMTgfAn/uUjogR2OhuW/90QF0Rs/Y=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mitä pelataan?</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -634,10 +634,23 @@ function focusKey(){const a=document.activeElement;if(!a||a===document.body)retu
  return sel?{sec:sec.id,sel,d:a.getAttribute('data-d')}:null}
 function focusBack(k){if(!k||(document.activeElement&&document.activeElement!==document.body))return;const sec=document.getElementById(k.sec);if(!sec)return;
  const el=sec.querySelector(k.sel)||(k.d?sec.querySelector(`button[data-d="${CSS.escape(k.d)}"],input[data-d="${CSS.escape(k.d)}"]`):null);if(el)el.focus({preventScroll:true})}
+// Taustapäivitys ei saa hävittää kesken kirjoitettua tekstiä eikä napin painallusta
+const TXT=/^(text|search|number|time|date|url|email|tel)$/;
+const dv=i=>i.tagName==='SELECT'?((([...i.options].find(o=>o.defaultSelected)||i.options[0])||{}).value||''):i.defaultValue;
+function keepVals(el){const m=new Map();el.querySelectorAll('input[id],textarea[id],select[id]').forEach(i=>{if(i.tagName==='SELECT'||i.tagName==='TEXTAREA'||TXT.test(i.type))m.set(i.id,{v:i.value,d:dv(i)});else if(i.type==='checkbox'&&/^(mem-|jh-)/.test(i.id))m.set(i.id,{c:i.checked,d:i.defaultChecked})});return m}
+function putVals(el,m){m.forEach((o,id)=>{const i=el.querySelector('#'+CSS.escape(id));if(!i)return;
+ if('c' in o){if(o.c!==o.d&&i.checked===i.defaultChecked)i.checked=o.c;return}
+ if(o.v!==o.d&&i.value===dv(i))i.value=o.v})}
+function paint(el,v,keep){const m=keep?keepVals(el):null;el.innerHTML=VF[v]();if(m&&m.size)putVals(el,m)}
+let lastPD=0;document.addEventListener('pointerdown',()=>{lastPD=Date.now()},true);
 function render(force){if(!S.ready)return;hoverHide();renderHeader();const fk=focusKey();
- for(const v of VIEWS){const el=$('#v-'+v);if(!force&&busy(el)){dirty.add(v);continue}dirty.delete(v);el.innerHTML=VF[v]()}focusBack(fk)}
+ for(const v of VIEWS){const el=$('#v-'+v);if(!force&&busy(el)){dirty.add(v);continue}dirty.delete(v);paint(el,v,!force)}focusBack(fk)}
 function busy(el){if(DRAG&&el.id==='v-oma')return true;const a=document.activeElement;return !!(a&&el.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=='checkbox')}
-document.addEventListener('focusout',()=>setTimeout(()=>{if(!dirty.size||!S.ready)return;for(const v of [...dirty]){const el=$('#v-'+v);if(!busy(el)){dirty.delete(v);el.innerHTML=VF[v]()}}},0));
+function flushDirty(){if(!dirty.size||!S.ready)return;
+ // Hiiren tai sormen painallus on kesken: odotetaan, että napin klikkaus ehtii perille ennen uudelleenpiirtoa
+ if(Date.now()-lastPD<600){setTimeout(flushDirty,350);return}
+ for(const v of [...dirty]){const el=$('#v-'+v);if(!busy(el)){dirty.delete(v);paint(el,v,true)}}}
+document.addEventListener('focusout',()=>setTimeout(flushDirty,0));
 
 function renderHeader(){
  {const j=$('#jaahy');if(j){const on=S.jaahy&&S.jaahy.asti>now();j.hidden=!on;j.innerHTML=on?`<b>Olet jäähyllä ${esc(fmtKlo(S.jaahy.asti))} asti.</b> Voit katsella sivua, mutta et voi tehdä muutoksia ennen kuin jäähy päättyy.${S.jaahy.syy?`<div class="sm">Syy: ${esc(S.jaahy.syy)}</div>`:''}`:''}}
