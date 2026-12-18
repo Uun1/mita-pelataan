@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QrClhQzTvxDa8QLXjtYGn3AWeJajsrqw0JBa7dcg3NU=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com https://cdn.discordapp.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-im9Edm2SJcEU6BnWMLworoHAIoGbtGOfOr9BVhTFRIE=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com https://cdn.discordapp.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mitä pelataan?</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -1101,7 +1101,7 @@ function vOma(){const k=myK()||{},mine=allOf(S.uid),inMap=new Set(mine.map(g=>g.
  const arch=(Array.isArray(k.arkisto)?k.arkisto:[]).filter(a=>a&&CT[a.c]).map(a=>({p:resolve(a.p),c:a.c})).filter((a,i,l)=>!inMap.has(a.p)&&l.findIndex(x=>x.p===a.p)===i).reverse().slice(0,12);
  const seen=new Set([...inMap,...arch.map(a=>a.p)]);
  const rec=myRecent().filter(g=>!seen.has(g)).slice(0,10);for(const g of rec)seen.add(g);
- const disc=discoverPicks(inMap);
+ const disc=discoverPicks(seen);
  if(arch.length||rec.length||disc.length){h+='<div class="quick">';
   if(disc.length)h+=`<p>Kavereiden peleistä <button class="linkbtn" data-act="discnew">Näytä muita</button></p>${disc.map(d=>`<button class="chip ghost c-ok" data-act="quick" data-id="${d.p}" title="${esc(d.who)}">${esc(gname(d.p))}</button>`).join('')}`;
   if(arch.length)h+=`<p>Aiemmin kartallasi</p>${arch.map(a=>`<button class="chip ghost c-${a.c}" data-act="quick" data-id="${a.p}">${esc(gname(a.p))}</button>`).join('')}`;
