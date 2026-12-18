@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-yxdr9Tgk1lrtF+LCrI5XfMHZ3d7e9oa2wFlAHDdjGn0=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com https://cdn.discordapp.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-QrClhQzTvxDa8QLXjtYGn3AWeJajsrqw0JBa7dcg3NU=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com https://cdn.discordapp.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mitä pelataan?</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -1071,6 +1071,15 @@ function headerFor(app){if(HEADERS.has(app))return Promise.resolve(HEADERS.get(a
 function wantHeader(bn){if(!bn||bn.known||HEADERS.has(bn.app)||HPEND.has(bn.app))return;
  headerFor(bn.app).then(u=>{if(!u)return;for(const im of document.querySelectorAll(`img[data-app="${bn.app}"]`)){im.hidden=false;im.dataset.alt='';im.src=u}
   if(S.admin){const gs=[...S.pelit.values()].filter(g=>Number(g.steam_appid)===bn.app&&!isHeader(g.kuva));for(const g of gs){sb.from('pelit').update({kuva:u}).eq('id',g.id).then(r=>{if(!r.error)g.kuva=u})}}})}
+// Viisi satunnaista peliä kavereiden kartoilta tai toivelistoilta, joita omalla kartalla ei ole.
+// Valinta pysyy samana, kunnes painetaan "Näytä muita" tai peli lisätään omalle kartalle.
+function discoverPicks(inMap){const by=new Map();
+ for(const u of S.kartat.keys()){if(u===S.uid||!isActive(u))continue;for(const g of allOf(u)){if(inMap.has(g.p))continue;const e=by.get(g.p)||{map:[],wish:[]};(g.c==='wish'?e.wish:e.map).push(u);by.set(g.p,e)}}
+ const pool=[...by.keys()];U.disc=(U.disc||[]).filter(p=>by.has(p));
+ const rest=pool.filter(p=>!U.disc.includes(p)&&!(U.discSeen||[]).includes(p));
+ const take=(rest.length?rest:pool.filter(p=>!U.disc.includes(p)));
+ while(U.disc.length<5&&take.length)U.disc.push(take.splice(Math.floor(Math.random()*take.length),1)[0]);
+ return U.disc.map(p=>{const e=by.get(p),w=[];if(e.map.length)w.push('Kartalla: '+e.map.map(nick).sort((a,b)=>a.localeCompare(b,'fi')).join(', '));if(e.wish.length)w.push('Toivelistalla: '+e.wish.map(nick).sort((a,b)=>a.localeCompare(b,'fi')).join(', '));return {p,who:w.join(' · ')}})}
 function vOma(){const k=myK()||{},mine=allOf(S.uid),inMap=new Set(mine.map(g=>g.p));
  let h='<h2>Oma pelifiiliskartta</h2>'+intro('Kerro porukalle, mitä pelejä pelaisit juuri nyt mielelläsi ja mitä et. Sivu ehdottaa illan pelejä kaikkien karttojen perusteella.','oma','Mitä kartta tekee?',[
   `<div class="lvl-list">${lvlList()}</div>`,
@@ -1092,10 +1101,9 @@ function vOma(){const k=myK()||{},mine=allOf(S.uid),inMap=new Set(mine.map(g=>g.
  const arch=(Array.isArray(k.arkisto)?k.arkisto:[]).filter(a=>a&&CT[a.c]).map(a=>({p:resolve(a.p),c:a.c})).filter((a,i,l)=>!inMap.has(a.p)&&l.findIndex(x=>x.p===a.p)===i).reverse().slice(0,12);
  const seen=new Set([...inMap,...arch.map(a=>a.p)]);
  const rec=myRecent().filter(g=>!seen.has(g)).slice(0,10);for(const g of rec)seen.add(g);
- const since=km?Math.min(km,now()-30*DAY):now()-30*DAY;
- const fresh=[...S.pelit.values()].filter(g=>g.yhdistetty_id==null&&!seen.has(g.id)&&Date.parse(g.lisatty)>since).sort((a,b)=>Date.parse(b.lisatty)-Date.parse(a.lisatty)).slice(0,12).map(g=>g.id);
- if(arch.length||rec.length||fresh.length){h+='<div class="quick">';
-  if(fresh.length)h+=`<p>Uutta porukan katalogissa</p>${fresh.map(g=>`<button class="chip ghost c-hot" data-act="quick" data-id="${g}">${esc(gname(g))}</button>`).join('')}`;
+ const disc=discoverPicks(inMap);
+ if(arch.length||rec.length||disc.length){h+='<div class="quick">';
+  if(disc.length)h+=`<p>Kavereiden peleistä <button class="linkbtn" data-act="discnew">Näytä muita</button></p>${disc.map(d=>`<button class="chip ghost c-ok" data-act="quick" data-id="${d.p}" title="${esc(d.who)}">${esc(gname(d.p))}</button>`).join('')}`;
   if(arch.length)h+=`<p>Aiemmin kartallasi</p>${arch.map(a=>`<button class="chip ghost c-${a.c}" data-act="quick" data-id="${a.p}">${esc(gname(a.p))}</button>`).join('')}`;
   if(rec.length)h+=`<p>Hiljattain pelaamasi</p>${rec.map(g=>`<button class="chip ghost c-meh" data-act="quick" data-id="${g}">${esc(gname(g))}</button>`).join('')}`;
   h+='</div>'}
@@ -1400,6 +1408,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
    if(sim.length){st.manual={name,sim};pkUpd(ctx)}else run(async()=>{await choose(ctx,await createGame({nimi:name}))})},
   pkcreate:()=>run(async()=>{const ctx=b.dataset.ctx,st=pkState(ctx);if(!st.manual)return;await choose(ctx,await createGame({nimi:st.manual.name}))}),
   quick:()=>openEditor(id),
+  discnew:()=>{U.discSeen=[...new Set([...(U.discSeen||[]),...(U.disc||[])])];U.disc=[];render(true)},
   edit:()=>openEditor(id),
   lvl:()=>{U.edit.c=b.dataset.k;render(true)},
   quiz:()=>{U.edit.quiz=!U.edit.quiz;render(true)},
