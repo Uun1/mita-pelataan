@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-lyHuPOgi7DGhY97um4SM0l1/x/v0z0vLgc6BypXUlRA=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com https://cdn.discordapp.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-IWwU49TkYZVsdu+PdalAgooqSJpe38wY2ENCpFak63s=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com https://cdn.discordapp.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mitä pelataan?</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -320,6 +320,12 @@ textarea{width:100%;min-height:140px;font:14px/1.5 ui-monospace,monospace;border
 .map .col.c-wish{grid-column:1/-1}
 .map .col.c-wish .glist{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
 .map .col.c-wish .glist .empty{grid-column:1/-1}
+
+/* Hinta tietoikkunassa ja alennusmerkki kartan peleissä */
+.hvprice{margin:2px 0 4px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.hvprice .sale{font-size:12px;padding:1px 6px}
+.hvprice s{font-size:13px}
+.salemini{display:inline-block;margin-left:4px;padding:0 5px;border-radius:4px;background:#4c6b22;color:#beee11;font-size:11px;font-weight:700;line-height:1.5;vertical-align:1px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -375,7 +381,7 @@ const VIEWS=['tanaan','kalenteri','oma','porukka','historia','yllapito'];
 
 let sb=null;
 const S={uid:null,user:null,member:false,admin:false,active:new Set(),off:0,ready:false,
- pelit:new Map(),kartat:new Map(),jono:null,owner:false,jasenet:[],prices:new Map(),illat:[],ip:[],os:[],osMap:new Map(),ehd:new Map()};
+ pelit:new Map(),kartat:new Map(),jono:null,owner:false,jasenet:[],prices:new Map(),priceTried:new Set(),illat:[],ip:[],os:[],osMap:new Map(),ehd:new Map()};
 const U={names:(()=>{try{return localStorage.getItem('nimet')==='1'}catch(e){return false}})(),plN:null,catMissing:false,edit:null,draft:null,endForm:null,histEdit:null,groupFilter:null,viewPerson:null,editNick:false,copyText:'',
  catEdit:null,catQ:'',mergeFrom:null,mergeTo:null,histMore:false,busy:false,backlog:false,calMonth:null,calDay:null};
 const PK={};
@@ -497,12 +503,23 @@ function lvlOf(u,g){const x=games(u).find(y=>y.p===g);return x?x.c:null}
 function score(g){let s=0;for(const u of present()){const c=lvlOf(u,g);if(c)s+=CT[c].s}return s}
 // Porukan ehdotukset: tänään mukana olevien keskiarvo vähintään "Ihan ok" (2). Keskiarvo lasketaan niistä, joiden kartalla peli on.
 const PRICE_TTL=36e5;
-async function loadPrices(){try{const c=JSON.parse(sessionStorage.getItem('hinnat')||'null');if(c&&now()-c.t<PRICE_TTL&&c.h){for(const [k,v] of Object.entries(c.h))S.prices.set(Number(k),v);render();return}}catch(e){}
- const ids=new Set();for(const u of S.kartat.keys()){if(!isActive(u))continue;for(const g of games(u)){const pg=S.pelit.get(g.p);if(pg&&pg.steam_appid!=null&&!pg.ilmainen)ids.add(Number(pg.steam_appid))}}
- const list=[...ids].slice(0,300),h={};
- for(let i=0;i<list.length;i+=100){try{const {data,error}=await sb.functions.invoke('steam-haku',{body:{hinnat:list.slice(i,i+100)}});if(!error&&data&&data.hinnat&&typeof data.hinnat==='object')Object.assign(h,data.hinnat)}catch(e){}}
- for(const [k,v] of Object.entries(h))if(v&&Number.isFinite(v.alennus))S.prices.set(Number(k),{alennus:Math.max(0,Math.min(100,Math.round(v.alennus))),hinta:String(v.hinta||'').slice(0,20),alkup:String(v.alkup||'').slice(0,20)});
- try{sessionStorage.setItem('hinnat',JSON.stringify({t:now(),h}))}catch(e){}render()}
+// Hinnat Steamista (Suomen hinnat). priceTried: kysytyt pelit; jos kysytyllä ei ole hintaa, Steam ei myy sitä (ilmainen tai ei myynnissä)
+const setPrice=(k,v)=>{if(v&&Number.isFinite(v.alennus))S.prices.set(Number(k),{alennus:Math.max(0,Math.min(100,Math.round(v.alennus))),hinta:String(v.hinta||'').slice(0,20),alkup:String(v.alkup||'').slice(0,20)})};
+async function fetchPrices(list){const h={};
+ for(let i=0;i<list.length;i+=100){const part=list.slice(i,i+100);try{const {data,error}=await sb.functions.invoke('steam-haku',{body:{hinnat:part}});if(!error&&data&&data.hinnat&&typeof data.hinnat==='object'){Object.assign(h,data.hinnat);for(const a of part)S.priceTried.add(a)}}catch(e){}}
+ for(const [k,v] of Object.entries(h))setPrice(k,v);
+ try{const c=JSON.parse(sessionStorage.getItem('hinnat')||'null'),fresh=c&&now()-c.t<PRICE_TTL;sessionStorage.setItem('hinnat',JSON.stringify({t:fresh?c.t:now(),h:{...(fresh&&c.h||{}),...h},k:[...S.priceTried]}))}catch(e){}}
+async function loadPrices(){try{const c=JSON.parse(sessionStorage.getItem('hinnat')||'null');if(c&&now()-c.t<PRICE_TTL&&c.h){for(const [k,v] of Object.entries(c.h))setPrice(k,v);for(const a of (Array.isArray(c.k)?c.k:[]))if(Number.isInteger(a))S.priceTried.add(a);render();return}}catch(e){}
+ const ids=new Set();for(const u of S.kartat.keys()){if(!isActive(u))continue;for(const g of allOf(u)){const pg=S.pelit.get(g.p);if(pg&&pg.steam_appid!=null&&!pg.ilmainen)ids.add(Number(pg.steam_appid))}}
+ await fetchPrices([...ids].slice(0,300));render()}
+// Hinta pelin tietoikkunaan: haetaan tarvittaessa yksittäin
+const PPEND=new Set();
+function priceLine(id){const g=S.pelit.get(resolve(id));if(isFree(id))return '<div class="hvprice"><b>F2P</b> <span class="mute">ilmainen</span></div>';
+ if(!g||g.steam_appid==null)return '';const a=Number(g.steam_appid),p=S.prices.get(a);
+ if(p)return p.alennus>0?`<div class="hvprice"><span class="sale">−${p.alennus} %</span> <b>${esc(p.hinta)}</b> <s class="mute">${esc(p.alkup)}</s></div>`:`<div class="hvprice"><b>${esc(p.hinta)}</b></div>`;
+ if(S.priceTried.has(a))return '<div class="hvprice mute sm">Ei hintaa Steamissä (ilmainen tai ei myynnissä)</div>';
+ if(!PPEND.has(a)){PPEND.add(a);fetchPrices([a]).finally(()=>{PPEND.delete(a);if(HV&&HV.el&&!$('#hover').hidden&&resolve(Number(HV.el.dataset.g))===resolve(id))hoverShow(HV.el)})}
+ return '<div class="hvprice mute sm">Hinta haetaan…</div>'}
 function saleOf(id){const g=S.pelit.get(resolve(id));if(!g||g.steam_appid==null)return null;const p=S.prices.get(Number(g.steam_appid));return p&&p.alennus>0?p:null}
 function saleBadge(id){const p=saleOf(id);return p?`<span class="sale" title="Alennus Steamissä: ${esc(p.alkup)} → ${esc(p.hinta)}">−${p.alennus} %${p.hinta?' · '+esc(p.hinta):''}</span>`:''}
 const isFree=id=>{const g=S.pelit.get(resolve(id));return !!(g&&g.ilmainen)};
@@ -697,8 +714,11 @@ document.addEventListener('error',e=>{const i=e.target;if(!(i instanceof HTMLIma
 // Kuvan napautus kertoo nimen (kosketusnäytöillä ei ole hiiren vihjettä)
 document.addEventListener('click',e=>{const a=e.target.closest('.av[data-n]');if(!a||a.closest('button,a,label'))return;toast(a.dataset.n)});
 let lastPD=0;document.addEventListener('pointerdown',()=>{lastPD=Date.now()},true);
-function render(force){if(!S.ready)return;hoverHide();renderHeader();const fk=focusKey();
- for(const v of VIEWS){const el=$('#v-'+v);if(!force&&busy(el)){dirty.add(v);continue}dirty.delete(v);paint(el,v,!force)}focusBack(fk)}
+function render(force){if(!S.ready)return;const hg=HV&&HV.el?HV.el.dataset.g:null;hoverHide();renderHeader();const fk=focusKey();
+ for(const v of VIEWS){const el=$('#v-'+v);if(!force&&busy(el)){dirty.add(v);continue}dirty.delete(v);paint(el,v,!force)}focusBack(fk);if(hg)rehover(hg)}
+// Uudelleenpiirto ei sulje pelin tietoikkunaa, jos hiiri on yhä saman pelin päällä
+let MOUSE=null;addEventListener('pointermove',e=>{if(e.pointerType==='mouse')MOUSE={x:e.clientX,y:e.clientY}},{passive:true});
+function rehover(g){if(!MOUSE||DRAG)return;const t=document.elementFromPoint(MOUSE.x,MOUSE.y),el=t&&t.closest('[data-g]');if(el&&el.dataset.g===g){HV={el,t:setTimeout(()=>hoverShow(el),0)}}}
 function busy(el){if(DRAG&&el.id==='v-oma')return true;const a=document.activeElement;return !!(a&&el.contains(a)&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.type!=='checkbox')}
 function flushDirty(){if(!dirty.size||!S.ready)return;
  // Hiiren tai sormen painallus on kesken: odotetaan, että napin klikkaus ehtii perille ennen uudelleenpiirtoa
@@ -936,7 +956,7 @@ function plFilter(){const on=U.plN!=null;
  return `<div class="plf"><label>Pelaajia <select class="plsel" aria-label="Näytä pelit pelaajamäärän mukaan"><option value="">kaikki</option>${PLN.map(n=>`<option value="${n}" ${U.plN===n?'selected':''}>${n}</option>`).join('')}</select></label>${on?`<button class="linkbtn" data-act="plclear">Näytä kaikki</button><span class="sm mute">Näytetään pelit, joita voi pelata ${U.plN} pelaajalla. Pelit, joille ei ole merkitty pelaajamäärää, näkyvät merkinnällä "pelaajamäärä ?".</span>`:''}</div>`}
 function plMeta(id){const t=plText(id);if(t)return t;return U.plN!=null?'pelaajamäärä ?':''}
 function gItem(g,c,editable){const im=gimg(g.p),nm=gname(g.p),m=[plMeta(g.p),g.own||c==='wish'?'':'ei omista'].filter(Boolean);
- const inner=`${thumb(g.p)}<span class="gt"><span class="gn">${esc(nm)}</span>${m.length?`<span class="gm">${m.join(' · ')}</span>`:''}</span>`;
+ const sp=saleOf(g.p),inner=`${thumb(g.p)}<span class="gt"><span class="gn">${esc(nm)}${sp?` <span class="salemini" title="Alennus Steamissä: ${esc(sp.alkup)} → ${esc(sp.hinta)}">−${sp.alennus} %</span>`:''}</span>${m.length?`<span class="gm">${m.join(' · ')}</span>`:''}</span>`;
  return editable?`<button class="gi c-${c}" data-act="edit" data-drag="1" data-g="${g.p}" data-id="${g.p}">${inner}</button>`:(steamUrl(g.p)?`<a class="gi c-${c} linkcard" data-g="${g.p}" ${LNK(steamUrl(g.p))}>${inner}</a>`:`<div class="gi c-${c}" data-g="${g.p}">${inner}</div>`)}
 function mapHtml(list,editable){
  return '<div class="map">'+[...CATS,WISH].map(c=>{const l=list.filter(g=>g.c===c.k).sort((a,b)=>gname(a.p).localeCompare(gname(b.p),'fi'));
@@ -1143,8 +1163,8 @@ async function saveNick(v){v=String(v||'').trim().slice(0,24).trim();if(!v){toas
 let HV=null;
 function hoverHide(){if(HV){clearTimeout(HV.t);HV=null}const h=$('#hover');if(h&&!h.hidden){h.hidden=true;h.innerHTML=''}}
 function hoverShow(el){const id=resolve(Number(el.dataset.g)),g=S.pelit.get(id);if(!g||!document.contains(el))return;const h=$('#hover'),bn=bannerOf(id);
- const lv=CATS.map(c=>{const us=[...S.kartat.keys()].filter(u=>isActive(u)&&lvlOf(u,id)===c.k).sort((a,b)=>nick(a).localeCompare(nick(b),'fi'));return us.length?`<span class="grp c-${c.k}"><i></i><span><b>${c.t}:</b> ${us.map(u=>esc(nick(u))).join(', ')}</span></span>`:''}).join('');
- wantHeader(bn);h.innerHTML=`${bn?`<img class="hvimg" src="${esc(bn.src)}" data-alt="${esc(bn.alt)}" data-app="${bn.app}" alt="">`:''}<div class="hvb"><b>${esc(g.nimi)}</b>${plText(id)?`<div class="sm mute">${plText(id)}</div>`:''}${lv?`<div class="grps hvlv">${lv}</div>`:''}${bn?'':'<div class="sm mute">Ei Steamissä</div>'}</div>`;
+ const lv=CATS.map(c=>{const us=[...S.kartat.keys()].filter(u=>isActive(u)&&lvlOf(u,id)===c.k).sort((a,b)=>nick(a).localeCompare(nick(b),'fi'));return us.length?`<span class="grp c-${c.k}"><i></i><span><b>${c.t}:</b> ${us.map(u=>esc(nick(u))).join(', ')}</span></span>`:''}).join('')+(()=>{const w=wishersOf(id,[...S.kartat.keys()].filter(isActive)).sort(byNick);return w.length?`<span class="grp c-wish"><i></i><span><b>${WISH.t}:</b> ${w.map(u=>esc(nick(u))).join(', ')}</span></span>`:''})();
+ wantHeader(bn);h.innerHTML=`${bn?`<img class="hvimg" src="${esc(bn.src)}" data-alt="${esc(bn.alt)}" data-app="${bn.app}" alt="">`:''}<div class="hvb"><b>${esc(g.nimi)}</b>${priceLine(id)}${plText(id)?`<div class="sm mute">${plText(id)}</div>`:''}${lv?`<div class="grps hvlv">${lv}</div>`:''}${bn?'':'<div class="sm mute">Ei Steamissä</div>'}</div>`;
  h.hidden=false;const r=el.getBoundingClientRect(),w=h.offsetWidth,hh=h.offsetHeight,W=innerWidth,Hh=innerHeight;
  let x=r.right+12;if(x+w>W-8)x=r.left-12-w;if(x<8)x=Math.min(Math.max(8,r.left),W-w-8);
  let y=r.top+r.height/2-hh/2;if(x>=r.left&&x<r.right){y=r.bottom+8;if(y+hh>Hh-8)y=r.top-8-hh}y=Math.min(Math.max(8,y),Hh-hh-8);
