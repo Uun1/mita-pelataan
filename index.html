@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-AiEqbIqYh+HeghqbpxynvI3+yAFTQ23PxHhliHTM+Po=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com https://cdn.discordapp.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-RoHWrCiQzRMmygRT+IP7PcZlXEBTbEEty8RmDzbkE7E=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com https://cdn.discordapp.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mitä pelataan?</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -522,6 +522,9 @@ const WDN=['','maanantai','tiistai','keskiviikko','torstai','perjantai','lauanta
 const kloOk=v=>/^([01]\d|2[0-3]):[0-5]\d$/.test(String(v||''));
 const kloOf=(u,d=today())=>{const r=osOf(u,d);return r&&kloOk(r.klo)?r.klo:''};
 // Discord-ilmoitus lähtee palvelimelta; sivu vain pyytää sitä (tuplat estetään palvelimella)
+// Saman päivän Discord-viestit ajan tasalle; useampi muutos lyhyen ajan sisällä yhdeksi päivitykseksi
+const DUPD=new Map();
+function discordUpdate(d){if(!isDate(d)||d<today())return;clearTimeout(DUPD.get(d));DUPD.set(d,setTimeout(()=>{DUPD.delete(d);notify('paivitys',d)},2500))}
 function notify(tyyppi,paiva,show){if(!sb)return Promise.resolve(null);
  return sb.functions.invoke('discord-ilmoitus',{body:{tyyppi,paiva}}).then(r=>{const d=r&&r.data;if(show)toast(d&&d.lahetetty?'Kutsu lähetettiin Discordiin.':d&&d.syy==='ei-kaytossa'?'Discord-ilmoituksia ei ole vielä otettu käyttöön.':d&&d.syy==='jo-lahetetty'?'Kutsu on jo lähetetty tämän tunnin aikana.':'Kutsua ei voitu lähettää.');return d},()=>{if(show)toast('Kutsua ei voitu lähettää.');return null})}
 function myRules(){const k=myK(),R=Array.isArray(k&&k.toistot)?k.toistot:[];return R.filter(r=>r&&Number.isInteger(r.wd)&&r.wd>=1&&r.wd<=7&&(r.t===true||r.t===false)).map(r=>({wd:r.wd,t:r.t,klo:r.t&&kloOk(r.klo)?r.klo:null}))}
@@ -669,7 +672,7 @@ async function saveMap(patch){ok(await sb.from('kartat').update(patch).eq('user_
 async function saveOs(d,patch){const c=osOf(S.uid,d)||{};
  const row={user_id:S.uid,paiva:d,tulossa:c.tulossa===true||c.tulossa===false?c.tulossa:null,kommentti:c.kommentti||'',aanet:c.aanet||[],ohita:!!c.ohita,klo:c.klo||null,toisto:false,...patch};
  if(row.tulossa===null)row.kommentti='';if(row.tulossa!==true)row.klo=null;
- ok(await sb.from('osallistumiset').upsert(row,{onConflict:'user_id,paiva'}));await loadT('osallistumiset')}
+ ok(await sb.from('osallistumiset').upsert(row,{onConflict:'user_id,paiva'}));await loadT('osallistumiset');discordUpdate(d)}
 const saveDay=patch=>saveOs(today(),patch);
 async function saveKomm(d,v){v=String(v||'').trim().slice(0,200).trim();const c=osOf(S.uid,d);
  if(!c||(c.tulossa!==true&&c.tulossa!==false)){if(v)toast('Valitse ensin, tuletko vai et, niin kommentti tallentuu.');return}
@@ -901,7 +904,7 @@ function votesHtml(p,here){const P=present().length,mv=votesOf(S.uid),e=S.ehd.ge
  h+=`<p style="margin:12px 0 0">${here?'Napauta pelejä, joita tulisit pelaamaan. Voit valita useamman.':'<b>Merkitse itsesi mukaan yltä, niin voit äänestää.</b>'}</p><div class="vcards">`;
  for(const g of p.games){const who=voters(g),on=mv.includes(g),pct=P?Math.round(who.length/P*100):0;
   h+=`<div class="vcard ${on?'on':''} ${lock===g?'locked':''}" data-g="${g}">${saleBadge(g)}${bannerImg(g)}<div class="vb"><b class="vn">${esc(gname(g))}</b><div class="vrow"><div class="vbar" aria-hidden="true"><span style="width:${pct}%"></span></div><span class="cnt">${who.length}/${P}</span></div><div class="sm mute vwho">${who.length?(U.names?who.map(u=>esc(nick(u))).join(', '):`<span class="ppl" style="margin:0"><span class="mute">Tulee</span><span class="avs">${who.map(u=>av(u,'sm')).join('')}</span></span>`):'Ei vielä ketään'}</div>${ownWish(g,present())}<button class="${on?'pri':''}" data-act="vote" data-id="${g}" aria-pressed="${on}" ${here?'':'disabled'}>${on?'✓ Tulen pelaamaan':'Tulisin pelaamaan'}</button>${boss&&lock!==g?`<button class="linkbtn" data-act="lock" data-id="${g}">Lukitse illan peliksi</button>`:''}</div></div>`}
- h+='</div><p class="sm mute">Luku kertoo, moniko tänään mukana olevista tulisi pelaamaan. Jos mikään ei kiinnosta, illan voi jättää väliin.</p>';
+ h+='</div><p class="sm mute">Ilta aloitetaan valitsijan peleillä, ja niiden jälkeen voi siirtyä muihin peleihin. Luku kertoo, moniko mukana olevista tulisi pelaamaan.</p>';
  if(p.uid===S.uid||S.admin)h+=`<div class="btns">${p.uid===S.uid?'<button data-act="editpicks">Muuta ehdotuksia</button>':''}<button data-act="invite">📣 Kutsu porukka Discordissa</button></div>`;
  return h}
 function endHtml(p,t){
@@ -918,7 +921,7 @@ function endFormHtml(){const F=U.endForm,past=F.d!==today(),hasPicker=!!(S.ehd.g
  h+=`<p class="sm" style="margin:12px 0 0;font-weight:500">${F.rows.length?'Pelasitteko jotain, mitä ei ehdotettu?':'Hae pelattu peli'}</p>${pkBox('end','Hae peliä nimellä')}
  <div class="btns"><button class="pri" data-act="endsubmit">Kuittaa ilta pelatuksi</button><button data-act="endnoplay">Kuittaa ilman pelejä</button><button data-act="endcancel">Peruuta</button></div><p class="sm mute">${hasPicker?'Pelatuksi kuittaus siirtää illan valitsijan jonon loppuun. ':''}Kuittauksen voi perua heti perään.</p>`;
  return h}
-function rulesHtml(){return `<details class="rulesbox"><summary>Pelisäännöt</summary><ul class="rules"><li>Jokainen voi tehdä oman tunnekartan. Jonon kärjessä oleva mukana olija valitsee illan pelit, ja ne, joita jokin niistä kiinnostaa, tulevat pelaamaan.</li><li>Valitsija valitsee 2–5 peliä. Hän voi myös ohittaa vuoronsa, jolloin valinta siirtyy seuraavalle mukana olevalle.</li><li>Poissaoleva ei menetä paikkaansa jonossa.</li><li>Tulevia päiviä voi merkitä kalenteriin etukäteen. Päivän ilmoittautuneet näkyvät sinä päivänä suoraan mukana-listassa kommentteineen.</li><li>Pelien jälkeen illan valitsija tai moderaattori kuittaa illan: korjaa, ketkä olivat mukana, merkitsee pelatut pelit ja kuittaa. Muiden ei tarvitse tehdä mitään. Valitsija siirtyy jonon loppuun. Jos peliä ei syntynyt, ilta kuitataan ilman pelejä, ja jono pysyy ennallaan.</li><li>Pelipäivä vaihtuu klo 6. Ilta kuuluu siihen päivään, jona se alkoi, vaikka pelaaminen jatkuisi yli puolenyön. Kuittaamaton ilta siirtyy klo 6 valitsijan ja moderaattorin Tänään-sivulle muistutukseksi.</li><li>Kun pelit on julkaistu, mukana olevat merkitsevät pelit, joita tulisivat pelaamaan.</li><li>Tule mukaan, jos jokin ehdotuksista kiinnostaa. Väliin jättäminen on ok.</li><li>Kun et tiedä, mitä mieltä olet pelistä, tee sille fiiliskysely Oma kartta -välilehdellä.</li></ul></details>`}
+function rulesHtml(){return `<details class="rulesbox"><summary>Pelisäännöt</summary><ul class="rules"><li>Jokainen voi tehdä oman tunnekartan. Jonon kärjessä oleva mukana olija valitsee illan pelit, ja ne, joita jokin niistä kiinnostaa, tulevat pelaamaan.</li><li>Valitsija valitsee 2–5 peliä. Hän voi myös ohittaa vuoronsa, jolloin valinta siirtyy seuraavalle mukana olevalle.</li><li>Poissaoleva ei menetä paikkaansa jonossa.</li><li>Tulevia päiviä voi merkitä kalenteriin etukäteen. Päivän ilmoittautuneet näkyvät sinä päivänä suoraan mukana-listassa kommentteineen.</li><li>Pelien jälkeen illan valitsija tai moderaattori kuittaa illan: korjaa, ketkä olivat mukana, merkitsee pelatut pelit ja kuittaa. Muiden ei tarvitse tehdä mitään. Valitsija siirtyy jonon loppuun. Jos peliä ei syntynyt, ilta kuitataan ilman pelejä, ja jono pysyy ennallaan.</li><li>Pelipäivä vaihtuu klo 6. Ilta kuuluu siihen päivään, jona se alkoi, vaikka pelaaminen jatkuisi yli puolenyön. Kuittaamaton ilta siirtyy klo 6 valitsijan ja moderaattorin Tänään-sivulle muistutukseksi.</li><li>Kun pelit on julkaistu, mukana olevat merkitsevät pelit, joita tulisivat pelaamaan.</li><li>Ilta aloitetaan valitsijan peleillä. Niiden jälkeen voi siirtyä muihin peleihin. Väliin jättäminen on ok.</li><li>Kun et tiedä, mitä mieltä olet pelistä, tee sille fiiliskysely Oma kartta -välilehdellä.</li></ul></details>`}
 
 /* Kalenteri */
 function vKalenteri(){const t=today();
@@ -1319,8 +1322,8 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   editpicks:()=>{U.draft=null;const p=pickInfo(),e=S.ehd.get(today());U.draft={ids:[...(p.games||[])],aloitus:e&&kloOk(e.aloitus)?e.aloitus:''};render(true)},
   randpick:()=>{const D=U.draft;if(!D)return;const pool=suggPool().slice(0,10).map(e=>e.g);if(pool.length<2){toast('Arvontaan tarvitaan vähintään kaksi porukan suosikkia.');return}
    for(let i=pool.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[pool[i],pool[j]]=[pool[j],pool[i]]}D.ids=pool.slice(0,Math.min(3,pool.length));render(true);toast('Arvottiin porukan kymmenestä suosituimmasta. Voit vielä muuttaa valintoja.')},
-  lock:()=>run(async()=>{ok(await sb.rpc('lukitse_peli',{p_paiva:today(),p_peli:id}));await loadT('illan_ehdotukset');render(true);toast(`${gname(id)} lukittiin illan peliksi.`);notify('lukitus',today())}),
-  unlock:()=>run(async()=>{ok(await sb.rpc('lukitse_peli',{p_paiva:today(),p_peli:null}));await loadT('illan_ehdotukset');render(true)}),
+  lock:()=>run(async()=>{ok(await sb.rpc('lukitse_peli',{p_paiva:today(),p_peli:id}));await loadT('illan_ehdotukset');render(true);toast(`${gname(id)} lukittiin illan peliksi.`);discordUpdate(today())}),
+  unlock:()=>run(async()=>{ok(await sb.rpc('lukitse_peli',{p_paiva:today(),p_peli:null}));await loadT('illan_ehdotukset');render(true);discordUpdate(today())}),
   invite:()=>{notify('kutsu',today(),true)},
   kloclear:()=>run(async()=>{await saveOs(b.dataset.d,{klo:null});render(true)}),
   rulessave:()=>run(async()=>{const R=[];for(const sel of document.querySelectorAll('.rsel')){const w=Number(sel.dataset.wd),v=sel.value;if(v==='')continue;const ki=document.querySelector(`.rkloin[data-wd="${w}"]`),kl=v==='1'&&ki&&kloOk(ki.value)?ki.value:null;R.push(kl?{wd:w,t:v==='1',klo:kl}:{wd:w,t:v==='1'})}
