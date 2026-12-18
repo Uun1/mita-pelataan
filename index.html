@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-zjah8gZlWEzA+cK3e9U2QIoSfSzXLlBJSuYFmDIzsOI=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com https://cdn.discordapp.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gBKt4GYDotmDPGX/XCuAh2jyZX0aoYwYYJwX5Ke3IQY=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com https://cdn.discordapp.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mitä pelataan?</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -311,7 +311,7 @@ textarea{width:100%;min-height:140px;font:14px/1.5 ui-monospace,monospace;border
 .avs{display:inline-flex;flex-wrap:wrap;gap:3px;vertical-align:middle}
 .avs .av{box-shadow:0 0 0 2px var(--bg)}
 .ppl{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:5px}
-.ppl>.mute{min-width:5.5em}
+.ppl>.mute{font-size:13px}
 .scard .ppl{margin-top:4px}.scard .ppl>.mute{min-width:0}
 #acct .pn{color:inherit}
 .who .pn{gap:10px}
@@ -330,6 +330,24 @@ textarea{width:100%;min-height:140px;font:14px/1.5 ui-monospace,monospace;border
 .ltools{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;margin:6px 0 4px}
 .ltools select{margin-left:6px}
 .ptag{color:var(--ink);font-weight:600}
+
+/* Siistimpi rivi: hinta ja pelaajamäärä omina pieninä merkkeinään, ei katkeavaa tekstiriviä */
+.rgx{min-width:0}
+.meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:3px}
+.mchip{font-size:13px;color:var(--mute);white-space:nowrap}
+.pp{display:inline-block;font-size:12.5px;font-weight:700;padding:1px 7px;border-radius:5px;background:var(--soft);border:1px solid var(--line);white-space:nowrap;line-height:1.5}
+.pp.sale{background:#4c6b22;border-color:#4c6b22;color:#beee11}
+.toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;margin:4px 0 14px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--soft)}
+.toolbar .plf,.toolbar label{margin:0}
+.toolbar .check{margin:0}
+.toolbar select{margin-left:6px}
+.wrow .ppl,.row .ppl{margin-top:4px}
+.who .me{font-size:16px;font-weight:500}
+/* Puhelimella korttirivi vieritetään sivuttain, ettei kolme isoa korttia vie koko ruutua */
+@media(max-width:640px){.bcards{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:10px;padding-bottom:6px;margin-inline:-20px;padding-inline:20px;scrollbar-width:thin}.bcards>*{flex:0 0 62%;scroll-snap-align:start}}
+.scard .meta{margin-top:4px}.scard .pp.sale{display:none}
+.catrow img.av,.mrow img.av{width:24px;height:24px;flex:none;object-fit:cover;border-radius:50%}
+.mrow .pn{display:inline-flex;align-items:center;gap:8px}
 </style>
 </head>
 <body>
@@ -456,6 +474,9 @@ const wishersOf=(p,us)=>isFree(p)?[]:us.filter(u=>wishes(u).some(g=>g.p===p));
 // Hinta numerona lajittelua varten (Steamin muotoilu esim. "7,99€" tai "1 234,99€"); ilmainen = 0, tuntematon = null
 function priceNum(id){if(isFree(id))return 0;const g=S.pelit.get(resolve(id));if(!g||g.steam_appid==null)return null;const p=S.prices.get(Number(g.steam_appid));if(!p||!p.hinta)return null;
  const n=parseFloat(p.hinta.replace(/[^0-9,.-]/g,'').replace(/\.(?=\d{3}(\D|$))/g,'').replace(',','.'));return Number.isFinite(n)?n:null}
+function pricePill(id){if(isFree(id))return '<span class="pp">F2P</span>';const sp=saleOf(id);if(sp)return `<span class="pp sale" title="Normaalihinta ${esc(sp.alkup)}">−${sp.alennus} % ${esc(sp.hinta)}</span>`;const t=priceText(id);return t?`<span class="pp">${esc(t)}</span>`:''}
+const metaRow=(...xs)=>{const v=xs.filter(Boolean);return v.length?`<div class="meta">${v.join('')}</div>`:''};
+const mchip=t=>t?`<span class="mchip">${t}</span>`:'';
 function priceText(id){if(isFree(id))return 'F2P';const g=S.pelit.get(resolve(id));const p=g&&g.steam_appid!=null?S.prices.get(Number(g.steam_appid)):null;return p&&p.hinta?p.hinta:''}
 const GSORT={suosio:'Porukan suosio',halvin:'Halvin ensin',kallein:'Kallein ensin',alennus:'Suurin alennus',nimi:'Nimi (A–Ö)'};
 const myOwned=()=>new Set(games(S.uid).filter(g=>g.own).map(g=>g.p));
@@ -467,9 +488,9 @@ function gsorter(fallback){const k=U.gsort,nm=(a,b)=>gname(a).localeCompare(gnam
  if(k==='alennus')return (a,b)=>((saleOf(b)||{}).alennus||0)-((saleOf(a)||{}).alennus||0)||pr(a,b,1)||fallback(a,b)||nm(a,b);
  if(k==='nimi')return nm;
  return (a,b)=>fallback(a,b)||nm(a,b)}
-function listTools(){return `<div class="ltools"><label class="sm">Järjestys <select id="gsort">${Object.entries(GSORT).map(([k,t])=>`<option value="${k}" ${U.gsort===k?'selected':''}>${t}</option>`).join('')}</select></label><label class="check"><input type="checkbox" id="notmine" ${U.notMine?'checked':''}> Vain pelit, joita en omista</label></div>`}
+function listTools(){return `<label>Järjestys <select id="gsort">${Object.entries(GSORT).map(([k,t])=>`<option value="${k}" ${U.gsort===k?'selected':''}>${t}</option>`).join('')}</select></label><label class="check"><input type="checkbox" id="notmine" ${U.notMine?'checked':''}> Vain pelit, joita en omista</label>`}
 function namesToggle(){return `<label class="check"><input type="checkbox" id="names" ${U.names?'checked':''}> Näytä nimet kuvien sijaan</label>`}
-function ownWish(p,us){if(isFree(p))return '<div class="ppl sm"><span class="mute">Ilmainen kaikille</span></div>';
+function ownWish(p,us){if(isFree(p))return '';
  const o=ownersOf(p,us),w=wishersOf(p,us);
  return (o.length?pplRow(o,'Omistaa'):'<div class="ppl sm"><span class="mute">Kukaan ei omista</span></div>')+pplRow(w,'Toivelistalla')}
 const byNick=(a,b)=>nick(a).localeCompare(nick(b),'fi');
@@ -772,10 +793,10 @@ function vTanaan(){const me=S.uid,t=today(),closed=isClosed(t),here=isHere(me),d
   h+='<h2>Illan pelit</h2><div class="big">';
   const myInQ=(j.jarjestys||[]).includes(me);
   if(p.st==='empty')h+='<div class="who">Jono on tyhjä</div><p>Liity jonoon alta. Ensimmäinen mukana oleva jonossa valitsee illan pelit.</p>';
-  else if(p.st==='nobody')h+=`<p class="mute" style="margin:0 0 4px">Jonon kärjessä</p><div class="who">${pn(p.uid,'lg')}${p.uid===me?' (sinä)':''}</div><p>Valitsija selviää, kun joku jonossa oleva merkitsee olevansa mukana.</p>`;
+  else if(p.st==='nobody')h+=`<p class="mute" style="margin:0 0 4px">Jonon kärjessä</p><div class="who">${pn(p.uid,'lg')}${p.uid===me?' <span class="mute me">(sinä)</span>':''}</div><p>Valitsija selviää, kun joku jonossa oleva merkitsee olevansa mukana.</p>`;
   else if(p.st==='skipped')h+=`<div class="who">Ei valitsijaa</div><p>Kaikki mukana olevat jonossa ovat ohittaneet vuoronsa.</p>${d&&d.ohita?'<div class="btns"><button data-act="unskip">Peru ohitus</button></div>':''}`;
   else{
-   h+=`<p class="mute" style="margin:0 0 4px">Illan valitsija</p><div class="who">${pn(p.uid,'lg')}${p.uid===me?' (sinä)':''}</div>`;
+   h+=`<p class="mute" style="margin:0 0 4px">Illan valitsija</p><div class="who">${pn(p.uid,'lg')}${p.uid===me?' <span class="mute me">(sinä)</span>':''}</div>`;
    if(p.uid===me&&(p.st==='picking'||U.draft))h+=draftHtml(p);
    else if(p.st==='done')h+=votesHtml(p,here);
    else h+=`<p>Valitsee illan pelejä.</p>${d&&d.ohita?'<p class="sm">Ohitit vuorosi tänään. Paikkasi jonossa säilyy.</p><div class="btns"><button data-act="unskip">Peru ohitus</button></div>':''}`;
@@ -802,7 +823,7 @@ function whoList(d,cls){const pr=present(d);
 // Milloin porukka on koossa: kertymä ilmoitetuista kellonajoista
 function timelineHtml(d){const pr=present(d),ks=pr.map(u=>kloOf(u,d)).filter(Boolean).sort();if(!ks.length)return '';
  const noT=pr.length-ks.length,steps=[];let n=noT;for(const k of uniq(ks)){n+=ks.filter(x=>x===k).length;steps.push([k,n])}
- return `<div class="tline" aria-label="Montako on paikalla mihinkin aikaan"><span class="sm mute">Porukka koossa:</span>${steps.map(([k,n])=>`<span class="tstep"><b>klo ${k}</b> ${n} ${n===1?'pelaaja':'pelaajaa'}</span>`).join('<span class="tarr" aria-hidden="true">→</span>')}${noT?`<span class="sm mute">(${noT} ilman aikaa laskettu mukaan alusta)</span>`:''}</div>`}
+ return `<div class="tline" aria-label="Montako on paikalla mihinkin aikaan"><span class="sm mute">Porukka koossa:</span>${steps.map(([k,n])=>`<span class="tstep"><b>klo ${k}</b> ${n} ${n===1?'pelaaja':'pelaajaa'}</span>`).join('<span class="tarr" aria-hidden="true">→</span>')}${noT?`<span class="sm mute" title="Kellonajattomat lasketaan mukaan alusta">(+${noT} ilman aikaa)</span>`:''}</div>`}
 function notList(d,label){const no=notOn(d);if(!no.length)return '';
  return `<p class="sm mute nolist">${label}: ${no.map(u=>esc(nick(u))+(kommOf(u,d)?` (${esc(kommOf(u,d))})`:'')).join(', ')}</p>`}
 function kommBox(d){const c=osOf(S.uid,d);if(!c||(c.tulossa!==true&&c.tulossa!==false))return '';
@@ -852,9 +873,9 @@ function draftHtml(p){
  <div class="aloitusrow"><label class="sm">Aloitusaika (valinnainen) <input type="time" id="aloitus" step="900" value="${esc(D.aloitus||'')}"></label></div>
  <div class="btns"><button class="pri" data-act="publish" ${n>=2&&n<=5?'':'disabled'}>Julkaise illan pelit (${n}/5)</button><button data-act="randpick">🎲 Arvo puolestani</button>${p.st==='done'?'<button data-act="canceldraft">Peruuta</button>':'<button data-act="skip">Ohita vuoroni</button>'}</div>
  <div class="sbar">${pkBox('pick','Hae mitä tahansa peliä nimellä')}${plFilter()}<label class="check"><input type="checkbox" id="ownall" ${U.ownAll?'checked':''}> Vain pelit, jotka kaikilla mukana olevilla on</label></div>`;
- h+=`<h3 class="shead">Porukan suosikit tänään <span class="sm mute">${sug.length} peliä</span></h3><p class="sm mute" style="margin:0 0 8px">Pelit, joiden keskiarvo tänään mukana olevien (${pr.length}) kartoilla on vähintään "Ihan ok". Keskiarvo lasketaan niistä, joiden kartalla peli on. Ylimpänä pelit, joista porukka yhteensä innostuu eniten.</p>`;
+ h+=`<h3 class="shead">Porukan suosikit tänään <span class="sm mute">${sug.length} peliä</span></h3><p class="sm mute" style="margin:0 0 8px">Tänään mukana olevien kartoilla vähintään "Ihan ok". Ylimpänä pelit, joista porukka innostuu eniten.</p>`;
  if(!sug.length)h+=`<p class="mute">${U.ownAll?'Yksikään suosikki ei ole kaikkien mukana olevien omistama. Poista rajaus nähdäksesi kaikki.':U.plN!=null?`Yksikään vähintään "Ihan ok" -peli ei sovi ${U.plN} pelaajalle.`:'Mukana olevien kartoilla ei ole vielä pelejä, joiden keskiarvo on vähintään "Ihan ok". Hae peli nimellä.'}</p>`;
- else{h+=`<div class="scards">${shown.map(e=>scard(e.g,[`${avgLabel(e.avg)} · ka. ${avgText(e.avg)}`,`${e.n}/${e.of} kartalla · ${e.free?'ilmainen':`omistaa ${e.own}/${e.of}`}`,plText(e.g)||''],D,ownWish(e.g,present()))).join('')}</div>`;
+ else{h+=`<div class="scards">${shown.map(e=>scard(e.g,[`${avgLabel(e.avg)} · ka. ${avgText(e.avg)}`],D,metaRow(pricePill(e.g),mchip(plText(e.g)),mchip(`${e.n}/${e.of} kartalla`))+ownWish(e.g,present()))).join('')}</div>`;
   if(sug.length>20)h+=`<div class="btns"><button data-act="suggall">${U.suggAll?'Näytä vain 20 parasta':`Näytä kaikki ${sug.length}`}</button></div>`}
  if(fg.length)h+=`<h3 class="shead">Unohdetut suosikit</h3><p class="sm mute" style="margin:0 0 8px">Monen kartalla innostavia, ei pelattu 3 kuukauteen.</p><div class="scards">${fg.map(f=>scard(f.g,[`${f.n} innostuu`,plText(f.g)||''],D)).join('')}</div>`;
  h+=`<p class="sm mute">${p.st==='done'?'':'Ohittaminen antaa valinnan seuraavalle mukana olevalle, eikä paikkasi jonossa muutu. '}Siirryt jonon loppuun vasta, kun ilta kuitataan pelatuksi.</p>`;
@@ -972,14 +993,14 @@ function plFit(id,n){const g=S.pelit.get(resolve(id));if(!g)return null;const a=
 const plShow=id=>U.plN==null||plFit(id,U.plN)!==false;
 const PLN=[1,2,3,4,5,6,7,8,9,10,12,16];
 function plFilter(){const on=U.plN!=null;
- return `<div class="plf"><label>Pelaajia <select class="plsel" aria-label="Näytä pelit pelaajamäärän mukaan"><option value="">kaikki</option>${PLN.map(n=>`<option value="${n}" ${U.plN===n?'selected':''}>${n}</option>`).join('')}</select></label>${on?`<button class="linkbtn" data-act="plclear">Näytä kaikki</button><span class="sm mute">Näytetään pelit, joita voi pelata ${U.plN} pelaajalla. Pelit, joille ei ole merkitty pelaajamäärää, näkyvät merkinnällä "pelaajamäärä ?".</span>`:''}</div>`}
+ return `<div class="plf"><label>Pelaajia <select class="plsel" aria-label="Näytä pelit pelaajamäärän mukaan"><option value="">kaikki</option>${PLN.map(n=>`<option value="${n}" ${U.plN===n?'selected':''}>${n}</option>`).join('')}</select></label>${on?`<button class="linkbtn" data-act="plclear">Näytä kaikki</button>`:''}</div>`}
 function plMeta(id){const t=plText(id);if(t)return t;return U.plN!=null?'pelaajamäärä ?':''}
-function gItem(g,c,editable){const im=gimg(g.p),nm=gname(g.p),m=[plMeta(g.p),g.own||c==='wish'?'':'ei omista'].filter(Boolean);
+function gItem(g,c,editable){const im=gimg(g.p),nm=gname(g.p),m=[plMeta(g.p),g.own||c==='wish'||isFree(g.p)?'':'ei omista'].filter(Boolean);
  const sp=saleOf(g.p),inner=`${thumb(g.p)}<span class="gt"><span class="gn">${esc(nm)}${sp?` <span class="salemini" title="Alennus Steamissä: ${esc(sp.alkup)} → ${esc(sp.hinta)}">−${sp.alennus} %</span>`:''}</span>${m.length?`<span class="gm">${m.join(' · ')}</span>`:''}</span>`;
  return editable?`<button class="gi c-${c}" data-act="edit" data-drag="1" data-g="${g.p}" data-id="${g.p}">${inner}</button>`:(steamUrl(g.p)?`<a class="gi c-${c} linkcard" data-g="${g.p}" ${LNK(steamUrl(g.p))}>${inner}</a>`:`<div class="gi c-${c}" data-g="${g.p}">${inner}</div>`)}
 function mapHtml(list,editable){
  return '<div class="map">'+[...CATS,WISH].map(c=>{const l=list.filter(g=>g.c===c.k).sort((a,b)=>gname(a.p).localeCompare(gname(b.p),'fi'));
-  return `<div class="col c-${c.k}"${editable?` data-k="${c.k}"`:''}><h3>${c.t} <span class="cnum">${l.length||''}</span></h3><div class="glist">${l.map(g=>gItem(g,c.k,editable)).join('')||'<div class="empty">Ei pelejä</div>'}</div></div>`}).join('')+'</div>'}
+  return `<div class="col c-${c.k}"${editable?` data-k="${c.k}"`:''}><h3>${c.t}${l.length?` <span class="cnum">${l.length}</span>`:''}</h3><div class="glist">${l.map(g=>gItem(g,c.k,editable)).join('')||'<div class="empty">Ei pelejä</div>'}</div></div>`}).join('')+'</div>'}
 function thumb(id,cls){const im=gimg(id),nm=gname(id);return im?`<img class="thumb ${cls||''}" src="${esc(im)}" alt="" loading="lazy" draggable="false">`:`<span class="thumb noimg ${cls||''}" aria-hidden="true">${esc(nm.slice(0,1).toUpperCase())}</span>`}
 function bannerImg(id){const bn=bannerOf(id);if(bn){wantHeader(bn);return `<img class="bimg" src="${esc(bn.src)}" data-alt="${esc(bn.alt)}" data-app="${bn.app}" alt="" loading="lazy">`}const im=gimg(id);return im?`<img class="bimg" src="${esc(im)}" alt="" loading="lazy">`:`<span class="bimg bph" aria-hidden="true">${esc(gname(id).slice(0,1).toUpperCase())}</span>`}
 function steamUrl(id){const bn=bannerOf(id);return bn?`https://store.steampowered.com/app/${bn.app}/`:null}
@@ -1023,7 +1044,7 @@ function vOma(){const k=myK()||{},mine=allOf(S.uid),inMap=new Set(mine.map(g=>g.
   if(oth.length)h+=`<p>Muiden kartoilla</p>${oth.map(([g,n])=>`<button class="chip ghost c-ok" data-act="quick" data-id="${g}">${esc(gname(g))} <small>${n}</small></button>`).join('')}`;
   h+='</div>'}
  if(U.edit)h+=editorHtml();
- h+=mine.length?'<p class="sm mute">Raahaa peli toiseen laatikkoon vaihtaaksesi sen tasoa. Toivelista-laatikkoon voit laittaa pelit, jotka haluaisit ostaa, ilman arviota. Puhelimella pidä sormea hetki pelin päällä ja raahaa sitten. Napauttamalla voit myös muokata peliä tai poistaa sen.</p>':'<p class="mute">Kartta on tyhjä. Kartta on vapaaehtoinen, mutta sen avulla porukka näkee, mitkä pelit sopivat kaikille.</p>';
+ h+=mine.length?'<p class="sm mute">Raahaa peli toiseen laatikkoon tai napauta sitä muokataksesi. Puhelimella pidä sormea hetki pelin päällä ja raahaa.':'<p class="mute">Kartta on tyhjä. Kartta on vapaaehtoinen, mutta sen avulla porukka näkee, mitkä pelit sopivat kaikille.</p>';
  h+=plFilter();const shown=mine.filter(g=>plShow(g.p));
  if(U.plN!=null&&shown.length<mine.length){const n=mine.length-shown.length;h+=`<p class="sm mute" style="margin:4px 0 8px">${n===1?'1 peli piilotettu, koska se ei sovi':n+' peliä piilotettu, koska ne eivät sovi'} ${U.plN} pelaajalle.</p>`}
  h+=mapHtml(shown,true);
@@ -1035,7 +1056,7 @@ function wishHtml(){const W=new Map(),act=[...S.kartat.keys()].filter(isActive);
  for(const u of act)for(const g of wishes(u))if(!isFree(g.p)){if(!W.has(g.p))W.set(g.p,[]);W.get(g.p).push(u)}
  const owned=myOwned(),cmp=gsorter((a,b)=>W.get(b).length-W.get(a).length||(saleOf(b)?1:0)-(saleOf(a)?1:0));
  const L=[...W].filter(([p])=>plShow(p)&&(!U.notMine||!owned.has(p))).sort((a,b)=>cmp(a[0],b[0]));
- return `<h2>Toivelista</h2><p class="sm mute" style="margin-top:-4px">Pelit, jotka joku on laittanut oman karttansa Toivelista-laatikkoon, eli haluaisi ostaa. Hinnat ja alennukset tulevat Steamista. Järjestys ja suodatus ylhäältä koskevat myös tätä listaa.</p>`+(L.length?`<div class="wlist">${L.map(([p,w])=>{const o=ownersOf(p,act);return `<div class="wrow" data-g="${p}">${gLink(p,thumb(p,'rt'))}<div><div class="g">${gLink(p,esc(gname(p)))} ${saleBadge(p)}</div><div class="sm mute">${priceText(p)?`<b class="ptag">${esc(priceText(p))}</b> · `:''}${w.length} haluaa ostaa${o.length?` · ${o.length} jo omistaa`:''}${plText(p)?' · '+plText(p):''}</div>${pplRow(w,'Toivelistalla')}${pplRow(o,'Omistaa')}</div></div>`}).join('')}</div>`:'<p class="mute">Toivelista on tyhjä. Kukaan ei ole vielä merkinnyt peliä toivelistalleen.</p>')}
+ return `<h2>Toivelista</h2><p class="sm mute" style="margin-top:-4px">Pelit, jotka joku haluaisi ostaa. Lisää omasi Oma kartta -sivun Toivelista-laatikkoon.</p>`+(L.length?`<div class="wlist">${L.map(([p,w])=>{const o=ownersOf(p,act);return `<div class="wrow" data-g="${p}">${gLink(p,thumb(p,'rt'))}<div><div class="g">${gLink(p,esc(gname(p)))}</div>${metaRow(pricePill(p),mchip(plText(p)))}${pplRow(w,'Toivelistalla')}${pplRow(o,'Omistaa')}</div></div>`}).join('')}</div>`:'<p class="mute">Toivelista on tyhjä. Kukaan ei ole vielä merkinnyt peliä toivelistalleen.</p>')}
 function vPorukka(){
  const people=[...S.kartat.keys()].filter(u=>isActive(u)&&allOf(u).length);
  const nHere=people.filter(isHere).length,gf=U.groupFilter===null?nHere>=2:U.groupFilter;
@@ -1045,11 +1066,11 @@ function vPorukka(){
  const rows=[...G].filter(([p])=>!U.notMine||!owned.has(p)).map(([p,r])=>{const sc=r.reduce((s,x)=>s+CT[x.c].s,0),own=isFree(p)?r.length:r.filter(x=>x.own).length,int=r.filter(x=>x.c==='hot'||x.c==='ok').length;
   return {p,r,sc,own,int,all:r.length===ppl.length&&int===ppl.length}}); {const by=new Map(rows.map(r=>[r.p,r])),cmp=gsorter((a,b)=>by.get(b).sc-by.get(a).sc);rows.sort((a,b)=>cmp(a.p,b.p))}
  const top=rows.filter(r=>r.int>=2).sort((a,b)=>b.sc-a.sc||gname(a.p).localeCompare(gname(b.p),'fi')).slice(0,3);
- const rh=rows.map(r=>{const tags=[];if(r.all)tags.push('<span class="badge good">Kaikille käy</span>');if(wishersOf(r.p,ppl).length>=2)tags.push('<span class="badge">Yhteisostoehdokas</span>');if(isFree(r.p))tags.push('<span class="badge">Ilmainen</span>');{const sp=saleOf(r.p);if(sp)tags.push(`<span class="badge salebadge">Alennus −${sp.alennus} %${sp.hinta?' ('+esc(sp.hinta)+')':''}</span>`)}
-  return `<div class="row"><div class="rg" data-g="${r.p}">${gLink(r.p,thumb(r.p,'rt'))}<div><div class="g">${gLink(r.p,esc(gname(r.p)))}</div><div class="sm mute">${priceText(r.p)?`<b class="ptag">${esc(priceText(r.p))}</b> · `:''}${plMeta(r.p)?plMeta(r.p)+' · ':''}Omistaa ${r.own}/${r.r.length} · arvioinut ${r.r.length}/${ppl.length}</div>${ownWish(r.p,ppl)}</div></div><div><div class="stack" aria-hidden="true">${CATS.map(c=>{const n=r.r.filter(x=>x.c===c.k).length;return n?`<span class="c-${c.k}" style="flex:${n}"></span>`:''}).join('')}</div><div class="grps">${CATS.map(c=>{const ns=r.r.filter(x=>x.c===c.k);return ns.length?`<span class="grp c-${c.k}"><i></i><span><b>${c.t}:</b> ${U.names?ns.map(x=>esc(nick(x.u))).join(', '):`<span class="avs">${ns.map(x=>av(x.u,'sm')).join('')}</span>`}</span></span>`:''}).join('')}</div></div><div class="tags">${tags.join('')}</div></div>`}).join('');
+ const rh=rows.map(r=>{const tags=[];if(r.all)tags.push('<span class="badge good">Kaikille käy</span>');if(wishersOf(r.p,ppl).length>=2)tags.push('<span class="badge">Yhteisostoehdokas</span>');
+  return `<div class="row"><div class="rg" data-g="${r.p}">${gLink(r.p,thumb(r.p,'rt'))}<div class="rgx"><div class="g">${gLink(r.p,esc(gname(r.p)))}</div>${metaRow(pricePill(r.p),mchip(plMeta(r.p)))}${ownWish(r.p,ppl)}</div></div><div><div class="stack" aria-hidden="true">${CATS.map(c=>{const n=r.r.filter(x=>x.c===c.k).length;return n?`<span class="c-${c.k}" style="flex:${n}"></span>`:''}).join('')}</div><div class="grps">${CATS.map(c=>{const ns=r.r.filter(x=>x.c===c.k);return ns.length?`<span class="grp c-${c.k}"><i></i><span><b>${c.t}:</b> ${U.names?ns.map(x=>esc(nick(x.u))).join(', '):`<span class="avs">${ns.map(x=>av(x.u,'sm')).join('')}</span>`}</span></span>`:''}).join('')}</div></div><div class="tags">${tags.join('')}</div></div>`}).join('');
  if(!U.viewPerson||!people.includes(U.viewPerson))U.viewPerson=people[0]||null;
- return `<h2>Porukan kartta</h2><label class="check"><input type="checkbox" id="gf" ${gf?'checked':''}> Vain tänään mukana olevat (${nHere})</label>${namesToggle()}${plFilter()}${listTools()}
- ${ppl.length?`<p style="margin:6px 0 0;font-weight:500">Parhaat ehdokkaat</p><div class="bcards">${top.length?top.map((r,i)=>bcard(r.p,`${r.int}/${ppl.length} kiinnostuu · omistaa ${r.own}/${r.r.length}`,`<span class="rank">${i+1}</span>`)).join(''):'<span class="mute sm">Ei vielä peliä, joka kiinnostaisi ainakin kahta.</span>'}</div><p class="sm mute">Järjestys tulee kaikkien tasoista: "Innostaa nyt" nostaa peliä eniten ja "Ei kiinnosta" laskee sitä. Parhaissa ehdokkaissa peli kiinnostaa ainakin kahta.</p>${rh||(U.notMine?'<p class="mute">Omistat jo kaikki listan pelit.</p>':'')}`
+ return `<h2>Porukan kartta</h2><div class="toolbar">${plFilter()}${listTools()}<label class="check"><input type="checkbox" id="gf" ${gf?'checked':''}> Vain tänään mukana olevat (${nHere})</label>${namesToggle()}</div>
+ ${ppl.length?`<p style="margin:6px 0 0;font-weight:500">Parhaat ehdokkaat</p><div class="bcards">${top.length?top.map((r,i)=>bcard(r.p,`${r.int}/${ppl.length} kiinnostuu · omistaa ${r.own}/${r.r.length}`,`<span class="rank">${i+1}</span>`)).join(''):'<span class="mute sm">Ei vielä peliä, joka kiinnostaisi ainakin kahta.</span>'}</div>${rh||(U.notMine?'<p class="mute">Omistat jo kaikki listan pelit.</p>':'')}`
   :`<p class="mute">${gf?'Kukaan karttansa tehneistä ei ole merkinnyt olevansa tänään mukana.':'Kukaan ei ole vielä tehnyt karttaa.'}</p>`}
  ${wishHtml()}
  <h2>Kaikkien kartat</h2>${people.length?`<div class="people">${people.map(u=>`<button data-act="person" data-u="${esc(u)}" aria-pressed="${u===U.viewPerson}">${pn(u)}</button>`).join('')}</div>${U.viewPerson?mapHtml(allOf(U.viewPerson).filter(g=>plShow(g.p)),false):''}`:'<p class="mute">Ei vielä karttoja.</p>'}`}
@@ -1129,7 +1150,7 @@ const memNick=m=>m.user_id&&K(m.user_id)&&K(m.user_id).nick?K(m.user_id).nick:''
 const isJoined=m=>m.omistaja||!!memNick(m);
 function membersHtml(){const L=S.jasenet||[],mem=L.filter(isJoined),inv=L.filter(m=>!isJoined(m));
  const nkOf=memNick;
- let h=`<h2>Jäsenet <span class="sm mute">${mem.length}</span></h2><p class="sm mute" style="margin-top:-4px">${S.owner?'Olet porukan omistaja. Vain sinä voit lisätä ja poistaa jäseniä, antaa ja poistaa moderaattorioikeuksia sekä antaa jäähyjä. Omia oikeuksiasi ei voi poistaa.':'Vain porukan omistaja voi lisätä ja poistaa jäseniä, muuttaa moderaattorioikeuksia ja antaa jäähyjä.'} Moderaattorit voivat muokata pelikatalogia, kuitata iltoja ja korjata historiaa.</p>`;
+ let h=`<h2>Jäsenet <span class="sm mute">${mem.length}</span></h2><p class="sm mute" style="margin-top:-4px">${S.owner?'Olet omistaja: vain sinä lisäät ja poistat jäseniä, annat moderaattorioikeudet ja jäähyt.':'Vain omistaja lisää ja poistaa jäseniä, antaa moderaattorioikeudet ja jäähyt.'} Moderaattorit hoitavat katalogia, iltojen kuittauksia ja historiaa.</p>`;
  h+='<div class="members">'+(mem.map(m=>{const nk=nkOf(m),nm=nk||m.nimi||'Ei vielä nimimerkkiä',jh=m.jaahy_asti&&Date.parse(m.jaahy_asti)>now();
   const role=m.omistaja?'<span class="badge hot">Omistaja</span>':m.moderaattori?'<span class="badge good">Moderaattori</span>':'';
   const jb=jh?`<span class="badge jaahy">Jäähy ${esc(fmtKlo(Date.parse(m.jaahy_asti)))} asti</span>`:'';
@@ -1138,13 +1159,13 @@ function membersHtml(){const L=S.jasenet||[],mem=L.filter(isJoined),inv=L.filter
   let r=`<div class="catrow mrow"><div class="g"><b class="pn">${m.user_id?av(m.user_id):''}<span>${esc(nm)}</span></b> ${role} ${jb}<div class="sm mute">${m.nimi&&m.nimi!==nm?'Kutsumanimi '+esc(m.nimi)+' · ':''}Discord-ID ${did}${jh&&m.jaahy_syy?' · Syy: '+esc(m.jaahy_syy):''}</div></div>${acts}</div>`;
   if(S.owner&&U.jaahyFor===m.discord_id&&!jh)r+=`<div class="catform jhform"><b>Jäähy: ${esc(nm)}</b><p class="sm mute" style="margin:0">Jäähyn aikana hän näkee sivun mutta ei voi muuttaa mitään eikä lähettää Discord-ilmoituksia. Hänet ohitetaan illan valitsijan vuorossa.</p><div class="plrow"><label class="sm">Kesto<select id="jh-kesto"><option value="6h">6 tuntia</option><option value="1d">1 vuorokausi</option><option value="7d">7 vuorokautta</option><option value="1kk">1 kuukausi</option></select></label><label class="sm">Syy (valinnainen, näkyy hänelle)<input type="text" id="jh-syy" maxlength="200" placeholder="Esim. turhat ilmoitukset"></label></div><div class="btns" style="margin:0"><button class="pri" data-act="jhset" data-did="${did}" data-name="${esc(nm)}">Aseta jäähy</button><button data-act="jhcancel">Peruuta</button></div></div>`;
   return r}).join('')||'<p class="mute">Ei vielä kirjautuneita jäseniä.</p>')+'</div>';
- h+=`<h2>Kutsulista <span class="sm mute">${inv.length}</span></h2><p class="sm mute" style="margin-top:-4px">Näillä Discord-ID:illä on lupa tulla sivulle, mutta he eivät ole vielä aloittaneet sivun käyttöä. Kun kutsuttu kirjautuu ja valitsee nimimerkin, hän siirtyy jäseniin.</p>`;
+ h+=`<h2>Kutsulista <span class="sm mute">${inv.length}</span></h2><p class="sm mute" style="margin-top:-4px">Saavat tulla sivulle, mutta eivät ole vielä aloittaneet. Siirtyvät jäseniin, kun valitsevat nimimerkin.</p>`;
  h+='<div class="members">'+(inv.map(m=>{const did=esc(m.discord_id),nm=m.nimi||'Nimetön kutsu';
   const role=m.moderaattori?'<span class="badge good">Moderaattori</span>':'';
   const acts=S.owner?`<button data-act="memmod" data-did="${did}" data-v="${m.moderaattori?'0':'1'}">${m.moderaattori?'Poista moderaattorioikeus':'Tee moderaattoriksi'}</button><button data-act="memdel" data-did="${did}" data-name="${esc(nm)}" data-inv="1">Poista kutsu</button>`:'';
   return `<div class="catrow mrow"><div class="g"><b>${esc(nm)}</b> ${role}<div class="sm mute">Discord-ID ${did} · ${m.user_id?'kirjautunut, ei vielä valinnut nimimerkkiä':'ei vielä kirjautunut'}</div></div>${acts}</div>`}).join('')||'<p class="mute">Kutsulistalla ei ole ketään.</p>')+'</div>';
  if(S.owner)h+=`<div class="catform memadd"><b>Kutsu uusi jäsen</b><div class="plrow"><label class="sm">Discord-ID<input type="text" id="mem-id" inputmode="numeric" maxlength="30" placeholder="esim. 123456789012345678" autocomplete="off"></label><label class="sm">Kutsumanimi (valinnainen)<input type="text" id="mem-nimi" maxlength="40" placeholder="Esim. kuka tämä on"></label></div><label class="check"><input type="checkbox" id="mem-mod"> Moderaattori</label>
- <p class="sm mute" style="margin:0">Kun kaveri kirjautuu sivulle ensimmäisen kerran, sivu näyttää hänelle hänen Discord-ID:nsä, jonka hän voi lähettää sinulle. Discord-ID on julkinen tunniste, ei salasana. Samalle Discord-ID:lle ei tehdä toista kutsua. Kahdella ihmisellä ei voi olla samaa kutsumanimeä tai nimimerkkiä. Jokainen valitsee itse nimimerkkinsä, jolla näkyy sivulla; kutsumanimi näkyy vain tässä listassa.</p><div class="btns" style="margin:0"><button class="pri" data-act="memadd">Lisää kutsulistalle</button></div></div>`;
+ <p class="sm mute" style="margin:0">Kaveri näkee Discord-ID:nsä, kun hän yrittää kirjautua sivulle. Kutsumanimi näkyy vain tässä listassa; sivulla jokainen näkyy itse valitsemallaan nimimerkillä.</p><div class="btns" style="margin:0"><button class="pri" data-act="memadd">Lisää kutsulistalle</button></div></div>`;
  if(S.owner)h+=`<h2>Varmuuskopio</h2><p class="sm mute" style="margin-top:-4px">Lataa kaikki porukan tiedot (kartat, kalenteri, historia, katalogi, jono ja jäsenlista) yhtenä tiedostona. Säilytä se omalla koneellasi. Tiedosto sisältää jäsenten Discord-ID:t, joten älä jaa sitä julkisesti.</p><div class="btns"><button data-act="backup">Lataa varmuuskopio</button></div>`;
  return h}
 function vYllapito(){if(!S.admin)return '<p class="mute">Vain moderaattoreille.</p>';
