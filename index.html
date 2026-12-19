@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gi8euXVwFMt+zddouM3XrUEyNQ2cb+nssJ5SC7ox3A4=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com https://cdn.discordapp.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-S138omhBBWg/9z+wS/cWshhA/cyB7ehoTaqsmlPYYvQ=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com https://cdn.discordapp.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mitä pelataan?</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -891,7 +891,13 @@ const loadJasenet=async()=>{if(!S.admin){S.jasenet=[];return}const d=ok(await sb
 const visitAndLoad=async()=>{try{await sb.rpc('kirjaa_kaynti')}catch(e){}await loadT('kaynnit')};
 const loadAll=()=>Promise.all([loadJasenet(),loadT('pelit'),loadT('kartat'),loadT('jono'),loadT('osallistumiset'),loadT('illan_ehdotukset'),loadHist(),visitAndLoad(),loadT('tapahtumat'),loadT('saavutustiedot')]);
 let curDay=null;
-function dayCheck(){const t=today();if(curDay&&t!==curDay){U.draft=null;PK.pick=undefined;U.backlog=!!U.endForm}curDay=t}
+function dayCheck(){const t=today();if(curDay&&t!==curDay){U.draft=null;PK.pick=undefined;U.backlog=!!U.endForm}curDay=t;kynnysCheck()}
+// Discordin "N tulossa" -ilmoitus lähtee vain tämän päivän illasta. Etukäteen kalenteriin ilmoittautuneet
+// lasketaan, kun päivä alkaa (klo 6): ensimmäinen sivun avaaja käynnistää ilmoituksen, jos kynnys täyttyy.
+// Palvelin päättää kynnyksen ja lähettää saman päivän ilmoituksen vain kerran.
+function kynnysCheck(){const t=today(),n=present(t).length;try{for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith('kyn:')&&k!=='kyn:'+t)localStorage.removeItem(k)}}catch(e){}
+ if(n<2)return;let last=0;try{last=Number(localStorage.getItem('kyn:'+t))||0}catch(e){}if(n<=last)return;
+ try{localStorage.setItem('kyn:'+t,String(n))}catch(e){}notify('kynnys',t)}
 let refreshing=null;
 function refreshAll(){if(refreshing)return refreshing;refreshing=(async()=>{try{await loadTila();if(!S.member){S.ready=false;gate('nonmember');return}
  await loadAll();dayCheck();render()}catch(e){if(S.ready)setConn(false,true)}finally{refreshing=null}})();return refreshing}
@@ -1597,7 +1603,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
    if(d===today()&&val!==true)U.draft=null;await saveOs(d,patch);
    if(d===today())await Promise.all([loadT('illan_ehdotukset'),loadT('osallistumiset')]);render(true);
    if(wasPicker)toast('Julkaisemasi pelit poistettiin, ja valintavuoro siirtyi seuraavalle mukana olevalle.');
-   if(val===true)notify('kynnys',d);
+   if(val===true&&d===today())notify('kynnys',d);
    if(d>today())toast(val===true?`Merkitty: tulet ${fmtD(d)}.`:val===false?`Merkitty: et pääse ${fmtD(d)}.`:'Merkintä poistettu.')}),
   kommsave:()=>run(async()=>{const d=b.dataset.d,inp=document.querySelector(`.kommin[data-d="${d}"]`);if(inp)await saveKomm(d,inp.value)}),
   backlog:()=>{U.backlog=true;render(true)},
