@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CzXBgvedDVF8/qX/ki5z6gl4FaMkFuyQ6w6K/vzfIkY=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com https://cdn.discordapp.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-jcUVPkfqruVwLnjEhEIuKXpdusXz2StEt6QckvOMo60=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com https://cdn.discordapp.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mitä pelataan?</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -454,6 +454,9 @@ body.pfopen{overflow:hidden}
 .ach .achp i{background:var(--m,var(--ok))}
 .ach:not(.got) .achp i{background:var(--ok)}
 .lowtoggle{margin:14px 0 0}
+
+.feed a.fg{font-weight:700;color:inherit;text-decoration:underline;text-decoration-color:color-mix(in srgb,currentColor 35%,transparent);text-underline-offset:3px}
+.feed a.fg:hover,.feed a.fg:focus-visible{color:var(--ok);text-decoration-color:currentColor}
 </style>
 </head>
 <body>
@@ -688,15 +691,16 @@ function profileHtml(u){const k=K(u)||{},own=u===S.uid,x=statsOf(u),A=achsOf(u),
 // ===== Mitä uutta =====
 const ago=ms=>{const s=(now()-ms)/1000;if(s<90)return 'juuri nyt';if(s<3600)return Math.round(s/60)+' min sitten';if(s<86400)return Math.round(s/3600)+' t sitten';const d=dayOfTs(ms);if(d===addD(today(),-1))return 'eilen';return fmtD(d)};
 let FEED_PREV=0;try{FEED_PREV=Number(localStorage.getItem('feedSeen'))||0;localStorage.setItem('feedSeen',String(Date.now()))}catch(e){}
+function fgame(p){const u=steamUrl(p),n=esc(gname(p));return u?`<a class="fg" href="${u}" target="_blank" rel="noopener noreferrer" title="Avaa Steam-kauppasivu">${n}</a>`:`<b>${n}</b>`}
 function feedItems(){const out=[],act=[...S.kartat.keys()].filter(isActive);
  // toivelistan pelit alennuksessa juuri nyt
  const W=new Map();for(const u of act)for(const g of wishes(u)){if(!W.has(g.p))W.set(g.p,[]);W.get(g.p).push(u)}
- for(const [p,us] of [...W].filter(([p])=>saleOf(p)).sort((a,b)=>b[1].length-a[1].length).slice(0,3)){const sp=saleOf(p);out.push({sale:true,u:null,html:`<b>${esc(gname(p))}</b> on alennuksessa <span class="pp sale">−${sp.alennus} % ${esc(sp.hinta)}</span> · toivelistalla: ${us.length<=3?us.map(u=>esc(nick(u))).sort((x,y)=>x.localeCompare(y,'fi')).join(', '):us.length+' kaverilla'}`})}
- for(const e of (S.tap||[])){if(e.user_id&&!isActive(e.user_id)&&e.tyyppi!=='ilta')continue;const g=e.peli_id!=null?resolve(e.peli_id):null,gn=g!=null&&S.pelit.has(g)?`<b>${esc(gname(g))}</b>`:null,who=e.user_id?esc(nick(e.user_id)):'Joku';
+ for(const [p,us] of [...W].filter(([p])=>saleOf(p)).sort((a,b)=>b[1].length-a[1].length).slice(0,3)){const sp=saleOf(p);out.push({sale:true,u:null,html:`${fgame(p)} on alennuksessa <span class="pp sale">−${sp.alennus} % ${esc(sp.hinta)}</span> · toivelistalla: ${us.length<=3?us.map(u=>esc(nick(u))).sort((x,y)=>x.localeCompare(y,'fi')).join(', '):us.length+' kaverilla'}`})}
+ for(const e of (S.tap||[])){if(e.user_id&&!isActive(e.user_id)&&e.tyyppi!=='ilta')continue;const g=e.peli_id!=null?resolve(e.peli_id):null,gn=g!=null&&S.pelit.has(g)?fgame(g):null,who=e.user_id?esc(nick(e.user_id)):'Joku';
   let t='';if(e.tyyppi==='toive'&&gn)t=`${who} lisäsi pelin ${gn} toivelistalle`;else if(e.tyyppi==='innostus'&&gn)t=`${who} innostuu nyt pelistä ${gn}`;
   else if(e.tyyppi==='uusipeli'&&gn)t=`${who} lisäsi katalogiin pelin ${gn}`;
   else if(e.tyyppi==='tulossa'&&e.paiva&&e.paiva>=today())t=`${who} tulee pelaamaan ${e.paiva===today()?'tänään':fmtD(e.paiva)}`;
-  else if(e.tyyppi==='ilta'){const il=(S.illat||[]).find(i=>i.id===e.ilta_id);if(il){const gs=[...new Set((S.ip||[]).filter(r=>r.ilta_id===il.id).map(r=>resolve(r.peli_id)))];t=`Ilta ${fmtD(e.paiva||il.paiva)} pelattiin${gs.length?': '+gs.map(x=>`<b>${esc(gname(x))}</b>`).join(', '):''} (${(il.paikalla||[]).length} pelaajaa)`}}
+  else if(e.tyyppi==='ilta'){const il=(S.illat||[]).find(i=>i.id===e.ilta_id);if(il){const gs=[...new Set((S.ip||[]).filter(r=>r.ilta_id===il.id).map(r=>resolve(r.peli_id)))];t=`Ilta ${fmtD(e.paiva||il.paiva)} pelattiin${gs.length?': '+gs.map(x=>fgame(x)).join(', '):''} (${(il.paikalla||[]).length} pelaajaa)`}}
   if(t)out.push({u:e.user_id,html:t,aika:e.aika,uusi:e.aika>FEED_PREV&&e.user_id!==S.uid})}
  return out}
 function feedHtml(){const L=feedItems();if(!L.length)return '';const shown=U.feedAll?L:L.slice(0,8);
