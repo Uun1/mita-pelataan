@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PjGW9+p5WCvdK1LzodnmP4HgoLDx/r4xfqqzupTYmoA=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com https://cdn.discordapp.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-HFhYFHTKA53pGxAY2YRbFcyCH02Ks9Gz72nV2dJQI1w=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com https://cdn.discordapp.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mitä pelataan?</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -449,6 +449,7 @@ body.pfopen{overflow:hidden}
 .pips i.on{background:var(--m)}
 .ach .achp i{background:var(--m,var(--ok))}
 .ach:not(.got) .achp i{background:var(--ok)}
+.lowtoggle{margin:14px 0 0}
 </style>
 </head>
 <body>
@@ -1301,7 +1302,11 @@ function vPorukka(){
  const G=new Map();for(const u of ppl)for(const g of games(u)){if(!plShow(g.p))continue;if(!G.has(g.p))G.set(g.p,[]);G.get(g.p).push({u,c:g.c,own:!!g.own})}
  const owned=myOwned();
  const rows=[...G].filter(([p])=>!U.notMine||!owned.has(p)).map(([p,r])=>{const sc=r.reduce((s,x)=>s+CT[x.c].s,0),own=isFree(p)?r.length:r.filter(x=>x.own).length,int=r.filter(x=>x.c==='hot'||x.c==='ok').length;
-  return {p,r,sc,own,int,all:r.length===ppl.length&&int===ppl.length}}); {const by=new Map(rows.map(r=>[r.p,r])),cmp=gsorter((a,b)=>by.get(b).sc-by.get(a).sc);rows.sort((a,b)=>cmp(a.p,b.p))}
+  return {p,r,sc,own,int,all:r.length===ppl.length&&int===ppl.length}});
+ // Piilotetaan pelit, joiden kaikki arviot ovat "Muiden mieliksi" tai "Ei kiinnosta"
+ const isLow=r=>r.r.every(x=>x.c==='pakko'||x.c==='no');
+ const lowN=rows.filter(isLow).length;if(!U.showLow)for(let i=rows.length-1;i>=0;i--)if(isLow(rows[i]))rows.splice(i,1);
+ {const by=new Map(rows.map(r=>[r.p,r])),cmp=gsorter((a,b)=>by.get(b).sc-by.get(a).sc);rows.sort((a,b)=>cmp(a.p,b.p))}
  const top=rows.filter(r=>r.int>=2).sort((a,b)=>b.sc-a.sc||gname(a.p).localeCompare(gname(b.p),'fi')).slice(0,3);
  const rh=rows.map(r=>{const tags=[];if(r.all)tags.push('<span class="badge good">Kaikille käy</span>');if(wishersOf(r.p,ppl).length>=2)tags.push('<span class="badge">Yhteisostoehdokas</span>');
   return `<div class="row"><div class="rg" data-g="${r.p}">${gLink(r.p,thumb(r.p,'rt'))}<div class="rgx"><div class="g">${gLink(r.p,esc(gname(r.p)))}</div>${metaRow(pricePill(r.p),mchip(plMeta(r.p)))}${ownWish(r.p,ppl)}</div></div><div><div class="stack" aria-hidden="true">${CATS.map(c=>{const n=r.r.filter(x=>x.c===c.k).length;return n?`<span class="c-${c.k}" style="flex:${n}"></span>`:''}).join('')}</div><div class="grps">${CATS.map(c=>{const ns=r.r.filter(x=>x.c===c.k);return ns.length?`<span class="grp c-${c.k}"><i></i><span><b>${c.t}:</b> ${U.names?ns.map(x=>esc(nick(x.u))).join(', '):`<span class="avs">${ns.map(x=>av(x.u,'sm')).join('')}</span>`}</span></span>`:''}).join('')}</div></div><div class="tags">${tags.join('')}</div></div>`}).join('');
@@ -1309,10 +1314,11 @@ function vPorukka(){
  return `<h2>Porukan kartta</h2>${intro('Kaikkien pelifiiliskartat yhdessä: mitkä pelit sopivat porukalle ja mitä kannattaisi hankkia.','por','Miten lista muodostuu?',[
   'Porukan suosio laskee tasot yhteen: "Innostaa nyt" nostaa peliä eniten ja "Ei kiinnosta" laskee sitä.',
   'Parhaat ehdokkaat ovat pelejä, jotka kiinnostavat ainakin kahta.',
+  'Pelit, jotka kaikki ovat arvioineet tasolle "Muiden mieliksi" tai "Ei kiinnosta", piilotetaan. Ne saa näkyviin listan lopusta.',
   '"Kaikille käy": jokainen on arvioinut pelin vähintään tasolle "Ihan ok".',
   '"Yhteisostoehdokas": peli on vähintään kahden toivelistalla.',
   'Hinnat ja alennukset ovat Steamin Suomen hintoja, ja ne päivittyvät tunnin välein. Tietokoneella näet hinnan ja muiden tasot viemällä hiiren pelin päälle.'])}<div class="toolbar">${plFilter()}${listTools()}<label class="check"><input type="checkbox" id="gf" ${gf?'checked':''}> Vain tänään mukana olevat (${nHere})</label>${namesToggle()}</div>
- ${ppl.length?`<p style="margin:6px 0 0;font-weight:500">Parhaat ehdokkaat</p><div class="bcards">${top.length?top.map((r,i)=>bcard(r.p,`${r.int}/${ppl.length} kiinnostuu · omistaa ${r.own}/${r.r.length}`,`<span class="rank">${i+1}</span>`)).join(''):'<span class="mute sm">Ei vielä peliä, joka kiinnostaisi ainakin kahta.</span>'}</div>${rh||(U.notMine?'<p class="mute">Omistat jo kaikki listan pelit.</p>':'')}`
+ ${ppl.length?`<p style="margin:6px 0 0;font-weight:500">Parhaat ehdokkaat</p><div class="bcards">${top.length?top.map((r,i)=>bcard(r.p,`${r.int}/${ppl.length} kiinnostuu · omistaa ${r.own}/${r.r.length}`,`<span class="rank">${i+1}</span>`)).join(''):'<span class="mute sm">Ei vielä peliä, joka kiinnostaisi ainakin kahta.</span>'}</div>${rh||(U.notMine?'<p class="mute">Omistat jo kaikki listan pelit.</p>':'')}${lowN?`<p class="sm mute lowtoggle">${U.showLow?`Näytetään myös ${lowN} peliä, jotka kaikki ovat arvioineet tasolle "Muiden mieliksi" tai "Ei kiinnosta".`:`${lowN} peliä piilotettu, koska kaikki ovat arvioineet ne tasolle "Muiden mieliksi" tai "Ei kiinnosta".`} <button class="linkbtn" data-act="showlow">${U.showLow?'Piilota ne':'Näytä ne'}</button></p>`:''}`
   :`<p class="mute">${gf?'Kukaan karttansa tehneistä ei ole merkinnyt olevansa tänään mukana.':'Kukaan ei ole vielä tehnyt karttaa.'}</p>`}
  ${wishHtml()}
  <h2>Kaikkien kartat</h2>${people.length?`<div class="people">${people.map(u=>`<button data-act="person" data-u="${esc(u)}" aria-pressed="${u===U.viewPerson}">${pn(u)}</button>`).join('')}</div>${U.viewPerson?mapHtml(allOf(U.viewPerson).filter(g=>plShow(g.p)),false):'<p class="sm mute">Napauta pelaajaa nähdäksesi hänen karttansa.</p>'}`:'<p class="mute">Ei vielä karttoja.</p>'}`}
@@ -1590,6 +1596,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
    if(nv!==k.nick){const r=await sb.from('kartat').update({nick:nv}).eq('user_id',S.uid);if(r.error){toast(r.error.code==='23505'?'Tämä nimimerkki on jo jonkun toisen käytössä.':errMsg(r.error));return}}
    ok(await sb.from('kartat').update({motto:mo,suosikki:fv?Number(fv):null}).eq('user_id',S.uid));await loadT('kartat');U.pfEdit=false;render(true);toast('Profiili tallennettu.')}),
   feedall:()=>{U.feedAll=!U.feedAll;render(true)},
+  showlow:()=>{U.showLow=!U.showLow;render(true)},
   discnew:()=>{U.discSeen=[...new Set([...(U.discSeen||[]),...(U.disc||[])])];U.disc=[];render(true)},
   edit:()=>openEditor(id),
   lvl:()=>{U.edit.c=b.dataset.k;render(true)},
