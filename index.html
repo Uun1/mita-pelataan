@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-im9Edm2SJcEU6BnWMLworoHAIoGbtGOfOr9BVhTFRIE=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com https://cdn.discordapp.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-cqVkshQDy/w79PsnE+UV8EIgaWiV+QGbIeXLTlOwSG8=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com https://cdn.discordapp.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mitä pelataan?</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -416,7 +416,6 @@ const CATS=[{k:'hot',t:'Innostaa nyt',s:3,d:'Pelaisin tätä heti.'},{k:'ok',t:'
 const CT=Object.fromEntries(CATS.map(c=>[c.k,c]));
 // Toivelista on oma laatikkonsa kartassa: peliä ei tarvitse arvioida
 const WISH={k:'wish',t:'Toivelista',d:'Haluaisin ostaa tämän. Ei vaadi arviota.'};const isLvl=c=>!!CT[c]||c==='wish';
-const VOIM={aina:'Aina voimassa','2vk':'2 viikkoa','1kk':'1 kuukausi','3kk':'3 kuukautta'};
 const Q=[
  {id:'q1',t:'1. Jos kaveri ehdottaisi tätä peliä nyt, mikä on ensireaktiosi?',o:[['3','Innostus'],['2','"Ok"'],['1','Huokaus'],['0','"Ei ikinä"']]},
  {id:'q2',t:'2. Ajatteletko peliä silloinkin, kun et pelaa sitä?',o:[['2','Usein'],['1','Joskus'],['0','En juuri']]},
@@ -562,12 +561,9 @@ const canClose=d=>!isClosed(d)&&(S.admin||closerOf(d)===S.uid);
 function closerText(d){const c=closerOf(d);return c&&isActive(c)?`valitsija ${esc(nick(c))} tai moderaattori`:'moderaattori'}
 
 /* ---------- kartat ---------- */
-function expiresAt(k){if(!k||!k.voimassa||k.voimassa==='aina')return null;const t=Date.parse(k.kartta_muokattu);if(!t)return null;
- if(k.voimassa==='2vk')return t+14*DAY;const e=new Date(t);e.setMonth(e.getMonth()+(k.voimassa==='1kk'?1:3));return e.getTime()}
-const expired=k=>{const e=expiresAt(k);return e!=null&&now()>=e};
 function cleanGames(list){const m=new Map();for(const g of Array.isArray(list)?list:[]){if(!g||g.p==null||!isLvl(g.c))continue;const r=resolve(g.p),x={...g,p:r};delete x.wait;delete x.wish;if(x.c==='wish'){delete x.own;delete x.a}m.set(r,x)}return [...m.values()]}
 // allOf: kaikki kartan merkinnät; games: arvioidut pelit; wishes: toivelistan pelit
-function allOf(u){const k=K(u);if(!k||expired(k))return [];return cleanGames(k.games)}
+function allOf(u){const k=K(u);if(!k)return [];return cleanGames(k.games)}
 function games(u){return allOf(u).filter(g=>CT[g.c])}
 function wishes(u){return allOf(u).filter(g=>g.c==='wish')}
 const myK=()=>K(S.uid);
@@ -710,8 +706,6 @@ function discordName(){const m=(S.user&&S.user.user_metadata)||{};const c=m.cust
  return String(c.global_name||m.full_name||m.name||m.user_name||'').replace(/#0$/,'').trim().slice(0,24).trim()}
 function discordId(){const u=S.user||{};const i=(u.identities||[]).find(x=>x.provider==='discord');const d=(i&&i.identity_data)||{};const m=u.user_metadata||{};
  return String(d.provider_id||d.sub||(i&&i.id)||m.provider_id||m.sub||'')}
-async function checkOwnExpiry(){const k=myK();if(!k||!expired(k))return;const g=cleanGames(k.games);if(!g.length)return;
- await saveGames([],g);toast('Karttasi nollautui valitsemasi voimassaoloajan mukaan. Pelit löytyvät kohdasta "Aiemmin kartallasi".')}
 
 /* ---------- pelihaku ---------- */
 function pkState(ctx){return PK[ctx]||(PK[ctx]={q:'',steam:null,err:false,seq:0,manual:null})}
@@ -814,9 +808,6 @@ function renderHeader(){
 t.innerHTML=`<span>${p.st==='nobody'?'Jonon kärjessä':'Illan valitsija'}</span>${who}<span>${txt}</span><span class="sm" style="opacity:.85">${n} mukana</span>`;
 }
 
-function expiryNote(){const k=myK(),e=expiresAt(k);if(e==null||expired(k))return '';const left=e-now();if(left>3*DAY)return '';
- const d=Math.max(1,Math.ceil(left/DAY));
- return `<div class="note warn"><b>Karttasi nollautuu ${d===1?'huomenna':d+' päivän päästä'} (${fmtT(e)}).</b> Pelit siirtyvät silloin kohtaan "Aiemmin kartallasi". Jos kartta pitää yhä paikkansa, kuittaa se.<div class="btns"><button data-act="confirmmap">Kartta on ajan tasalla</button></div></div>`}
 
 /* Tänään */
 function vTanaan(){const me=S.uid,t=today(),closed=isClosed(t),here=isHere(me),d=dayOf(me),p=pickInfo(t),j=S.jono;
@@ -826,7 +817,7 @@ function vTanaan(){const me=S.uid,t=today(),closed=isClosed(t),here=isHere(me),d
   'Merkitse peleistä ne, joita tulisit pelaamaan. Valitsija voi lukita illan pelin.',
   'Ilta aloitetaan valitsijan peleillä, ja niiden jälkeen voi pelata muutakin. Väliin jättäminen on ok.',
   'Pelien jälkeen valitsija tai moderaattori kuittaa illan, ja valitsija siirtyy jonon loppuun. Jos peliä ei syntynyt, jono pysyy ennallaan.',
-  'Pelipäivä vaihtuu klo 6, joten yön yli jatkuva ilta kuuluu päivään, jona se alkoi.'],true)+expiryNote();
+  'Pelipäivä vaihtuu klo 6, joten yön yli jatkuva ilta kuuluu päivään, jona se alkoi.'],true);
  if(!(myK()&&myK().nick))h+=`<div class="note warn"><b>Valitse nimimerkki</b>, jolla muut tunnistavat sinut.<div class="addrow" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><input type="text" id="nick" maxlength="24" placeholder="Esim. Discord-nimesi" style="max-width:320px"><button class="pri" data-act="savenick">Tallenna</button></div></div>`;
  h+=backlogHtml();
  if(closed)h+=closedTodayHtml(t);
@@ -1088,15 +1079,12 @@ function vOma(){const k=myK()||{},mine=allOf(S.uid),inMap=new Set(mine.map(g=>g.
   '"Omistan pelin" kertoo, kenellä peli jo on. Valitsija voi rajata ehdotukset kaikkien omistamiin peleihin.',
   'Toivelista-laatikon pelit näkyvät porukan toivelistalla hintoineen. Niitä ei tarvitse arvioida.',
   'Jos et tiedä, mitä mieltä olet pelistä, avaa se ja paina "En osaa päättää". Fiiliskysely ehdottaa tasoa.',
-  'Voimassaoloajan jälkeen kartta tyhjenee, jotta vanhat fiilikset eivät ohjaa ehdotuksia. Pelit löytyvät silloin kohdasta "Aiemmin kartallasi".',
   'Kartta on vapaaehtoinen.']);
  h+=k.nick&&!U.editNick?`<p class="sm" style="margin:0 0 6px">Nimimerkki: <b>${esc(k.nick)}</b> <button class="linkbtn" data-act="editnick">Muuta</button></p>`
   :`<label class="sm mute" for="nick2">Nimimerkkisi (näkyy muille)</label><div style="display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 6px"><input type="text" id="nick2" maxlength="24" value="${esc(k.nick||'')}" placeholder="Esim. Discord-nimesi" style="max-width:320px"><button data-act="savenick2">Tallenna</button></div>`;
- const e=expiresAt(k);
- h+=`<p class="sm" style="margin:8px 0 0"><label>Kartan voimassaolo <select id="voim">${Object.entries(VOIM).map(([v,t])=>`<option value="${v}" ${k.voimassa===v?'selected':''}>${t}</option>`).join('')}</select></label> <span class="mute">${e==null?'Kartta pysyy, kunnes muutat sitä.':`Nollautuu ${fmtT(e)}, ellei karttaa muokata tai kuitata ajan tasalla olevaksi.`}</span>${e!=null?' <button class="linkbtn" data-act="confirmmap">Kartta on ajan tasalla</button>':''}</p>`;
- h+=expiryNote();
+
  const km=Date.parse(k.kartta_muokattu)||0;
- if(mine.length&&km&&now()-km>60*DAY&&expiresAt(k)==null)h+=`<div class="note">Karttasi on päivitetty viimeksi ${fmtT(km)}. Onko se vielä ajan tasalla? <button class="linkbtn" data-act="confirmmap">Kartta on ajan tasalla</button></div>`;
+ if(mine.length&&km&&now()-km>60*DAY)h+=`<div class="note">Karttasi on päivitetty viimeksi ${fmtT(km)}. Onko se vielä ajan tasalla? <button class="linkbtn" data-act="confirmmap">Kartta on ajan tasalla</button></div>`;
  h+=`<h3>Lisää peli</h3>${pkBox('add','Hae peliä nimellä, esim. CS2')}`;
  const arch=(Array.isArray(k.arkisto)?k.arkisto:[]).filter(a=>a&&CT[a.c]).map(a=>({p:resolve(a.p),c:a.c})).filter((a,i,l)=>!inMap.has(a.p)&&l.findIndex(x=>x.p===a.p)===i).reverse().slice(0,12);
  const seen=new Set([...inMap,...arch.map(a=>a.p)]);
@@ -1416,7 +1404,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   save:()=>run(async()=>{const E=U.edit,s=suggest(E.a),c=E.c||(E.quiz&&s?s.c:null);if(!c){toast('Valitse taso tai vastaa kyselyyn.');return}
    const g=c==='wish'?{p:E.id,c}:{p:E.id,c,own:!!E.own};if(c!=='wish'&&Object.keys(E.a).length)g.a=E.a;
    const list=cleanGames(myK().games).filter(x=>x.p!==E.id);list.push(g);await saveGames(list,[]);U.edit=null;render(true);toast(`${gname(g.p)}: ${(CT[c]||WISH).t}`)}),
-  del:()=>run(async()=>{const E=U.edit,cur=cleanGames(myK().games),x=cur.find(y=>y.p===E.id);await saveGames(cur.filter(y=>y.p!==E.id),x?[{p:x.p,c:x.c}]:[]);U.edit=null;render(true);toast('Peli siirtyi kohtaan "Aiemmin kartallasi".')}),
+  del:()=>run(async()=>{const E=U.edit;if(!window.confirm(`Poistetaanko ${gname(E.id)} kartaltasi? Peli siirtyy kohtaan "Aiemmin kartallasi", josta sen saa takaisin.`))return;const cur=cleanGames(myK().games),x=cur.find(y=>y.p===E.id);await saveGames(cur.filter(y=>y.p!==E.id),x?[{p:x.p,c:x.c}]:[]);U.edit=null;render(true);toast('Peli siirtyi kohtaan "Aiemmin kartallasi".')}),
   confirmmap:()=>run(async()=>{await saveMap({kartta_muokattu:'9999-12-31T00:00:00Z'});render(true);toast('Kartta kuitattu ajan tasalla olevaksi.')}),
   editnick:()=>{U.editNick=true;render(true);const n=$('#nick2');if(n)n.focus()},
   savenick:()=>run(()=>saveNick(($('#nick')||{}).value)),
@@ -1440,6 +1428,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   mergeclear:()=>{U.mergeTo=null;render(true)},
   mergecancel:()=>{U.mergeFrom=null;U.mergeTo=null;render(true)},
   mergedo:()=>run(async()=>{const from=id,to=resolve(U.mergeTo);if(to===from||resolve(to)===from){toast('Peliä ei voi yhdistää itseensä.');return}
+   if(!window.confirm(`Yhdistetäänkö ${gname(from)} peliin ${gname(to)}? Kaikkien kartat ja historia siirtyvät peliin ${gname(to)}. Yhdistämistä ei voi perua.`))return;
    const src=S.pelit.get(from),dst=S.pelit.get(to);if(!src||!dst)return;
    ok(await sb.from('pelit').update({yhdistetty_id:to}).eq('id',from));
    const al=uniq([...(dst.aliakset||[]),src.nimi,...(src.aliakset||[])].filter(x=>x.toLowerCase()!==dst.nimi.toLowerCase()));
@@ -1469,7 +1458,6 @@ document.addEventListener('change',e=>{const t=e.target;if(!S.ready)return;
  if(t.classList.contains('rsel')||t.classList.contains('rkloin')){const F={};for(const sel of document.querySelectorAll('.rsel')){const w=Number(sel.dataset.wd),ki=document.querySelector(`.rkloin[data-wd="${w}"]`);F[w]={t:sel.value==='1'?true:sel.value==='0'?false:null,klo:ki?ki.value:''}}U.rulesDraft=F;U.rulesOpen=true;
   if(t.classList.contains('rsel')){const l=t.closest('.rrow').querySelector('.rklo');if(l)l.hidden=t.value!=='1'}}
  if(t.id==='catmissing'){U.catMissing=t.checked;const l=$('#catlist');if(l)l.innerHTML=catList()}
- if(t.id==='voim')run(async()=>{await saveMap({voimassa:t.value});render(true);toast(t.value==='aina'?'Kartta on nyt aina voimassa.':`Kartan voimassaolo: ${VOIM[t.value]}. Aika laskettiin uudelleen tästä hetkestä.`)});
  if(t.classList.contains('kommin'))run(()=>saveKomm(t.dataset.d,t.value));
  if(t.classList.contains('plchk')&&U.endForm){const r=U.endForm.rows.find(x=>x.p===Number(t.dataset.p));if(r){if(t.checked)r.pl.add(t.dataset.u);else r.pl.delete(t.dataset.u)}}
  if(t.classList.contains('attchk')&&U.endForm){const F=U.endForm,u=t.dataset.u;if(t.checked)F.att.add(u);else{F.att.delete(u);for(const r of F.rows)r.pl.delete(u)}render(true)}
@@ -1500,7 +1488,6 @@ async function start(){if(starting)return starting;starting=(async()=>{
  dayCheck();S.ready=true;showApp();render(true);startRealtime();
  try{if(await applyRecurring())render()}catch(e){}
  loadPrices();
- try{await checkOwnExpiry();render()}catch(e){}
 })().finally(()=>{starting=null});return starting}
 function onSession(session){
  const u=session&&session.user;
