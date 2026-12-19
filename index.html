@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-xcFPPr2HiXdoN7YodOtk4V01xC1myQq/+BnZWhDrX9Q=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com https://cdn.discordapp.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-nVuwtyXxYxSuePMe7U3AoPLjQ2LhERU34XX715YGn7Q=' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' https://*.steamstatic.com https://cdn.discordapp.com; manifest-src 'self'; connect-src https://qebebqmuvkobzfsbpluk.supabase.co wss://qebebqmuvkobzfsbpluk.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Mitä pelataan?</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -475,6 +475,14 @@ body.pfopen{overflow:hidden}
 .fnote{margin:-4px 0 10px}
 .pfmap{display:inline-block;margin-top:6px;padding-left:0}
 @media(max-width:520px){.subtabs button{padding:6px 4px;font-size:14px}.subtabs .cnum{display:none}}
+/* Pelaajasuodatin tageina (kuten Steamin kaupassa) */
+.psel{flex-basis:100%;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.psl{font-weight:500;margin-right:4px}
+.ptag{display:inline-flex;align-items:center;gap:6px;min-height:34px;padding:3px 4px 3px 8px;border-radius:6px;background:color-mix(in srgb,var(--ok) 16%,var(--bg));color:color-mix(in srgb,var(--ok) 55%,var(--ink));font-size:14px}
+.ptag .pn{gap:6px}
+.ptag button{display:inline-grid;place-items:center;width:28px;height:28px;min-height:0;padding:0;border:0;border-radius:50%;background:none;color:inherit;font-size:17px;line-height:1;opacity:.8}
+.ptag button:hover,.ptag button:focus-visible{opacity:1;background:color-mix(in srgb,var(--ok) 25%,transparent)}
+.psel select{min-height:34px;margin:0}
 </style>
 </head>
 <body>
@@ -531,7 +539,7 @@ const VIEWS=['tanaan','kalenteri','oma','porukka','historia','yllapito'];
 let sb=null;
 const S={uid:null,user:null,member:false,admin:false,active:new Set(),off:0,ready:false,
  pelit:new Map(),kartat:new Map(),jono:null,owner:false,jasenet:[],prices:new Map(),priceTried:new Set(),illat:[],ip:[],os:[],osMap:new Map(),ehd:new Map()};
-const U={gsort:(()=>{try{return localStorage.getItem('gsort')||'suosio'}catch(e){return 'suosio'}})(),notMine:(()=>{try{return localStorage.getItem('notmine')==='1'}catch(e){return false}})(),names:(()=>{try{return localStorage.getItem('nimet')==='1'}catch(e){return false}})(),plN:null,catMissing:false,edit:null,draft:null,endForm:null,histEdit:null,groupFilter:null,viewPerson:null,editNick:false,copyText:'',
+const U={gsort:(()=>{try{return localStorage.getItem('gsort')||'suosio'}catch(e){return 'suosio'}})(),notMine:(()=>{try{return localStorage.getItem('notmine')==='1'}catch(e){return false}})(),names:false,plN:null,catMissing:false,edit:null,draft:null,endForm:null,histEdit:null,groupFilter:null,viewPerson:null,editNick:false,copyText:'',
  catEdit:null,catQ:'',mergeFrom:null,mergeTo:null,histMore:false,busy:false,backlog:false,calMonth:null,calDay:null};
 const PK={};
 const dirty=new Set();
@@ -728,7 +736,6 @@ function feedItems(){const out=[],act=[...S.kartat.keys()].filter(isActive);
 function feedHtml(){const L=feedItems();if(!L.length)return '';const shown=U.feedAll?L:L.slice(0,8);
  return `<section class="feedbox"><h2>Mitä uutta</h2><ul class="feed">${shown.map(x=>`<li class="${x.uusi?'uusi':''}${x.sale?' fsale':''}">${x.u?av(x.u,'sm'):'<span class="av sm ini fi" aria-hidden="true">€</span>'}<span class="ft">${x.html}</span>${x.aika?`<time>${ago(x.aika)}</time>`:''}</li>`).join('')}</ul>${L.length>8?`<button class="linkbtn" data-act="feedall">${U.feedAll?'Näytä vähemmän':`Näytä kaikki (${L.length})`}</button>`:''}</section>`}
 
-function namesToggle(){return `<label class="check"><input type="checkbox" id="names" ${U.names?'checked':''}> Näytä nimet kuvien sijaan</label>`}
 function ownWish(p,us){if(isFree(p))return '';
  const o=ownersOf(p,us),w=wishersOf(p,us);
  return (o.length?pplRow(o,'Omistaa'):'<div class="ppl sm"><span class="mute">Kukaan ei omista</span></div>')+pplRow(w,'Toivelistalla')}
@@ -1333,17 +1340,22 @@ function subTabs(nW,nK){const n={kartat:nK,toive:nW};
  return `<div class="subtabs" role="tablist" aria-label="Porukan kartan osiot">${PTABS.map(([k,t])=>`<button role="tab" data-act="ptab" data-k="${k}" aria-selected="${U.ptab===k}">${t}${n[k]?` <span class="cnum">${n[k]}</span>`:''}</button>`).join('')}</div>`}
 function filtNote(n,all,clear){return n<all?`<p class="sm mute fnote">Näytetään ${n}/${all} peliä. <button class="linkbtn" data-act="${clear}">Tyhjennä suodattimet</button></p>`:''}
 function saleChk(){return `<label class="check"><input type="checkbox" id="onsale" ${U.onSale?'checked':''}> Vain alennuksessa</label>`}
-function wishMap(){const W=new Map(),act=[...S.kartat.keys()].filter(isActive);
+function pPeople(){return [...S.kartat.keys()].filter(u=>isActive(u)&&allOf(u).length).sort(byNick)}
+function pSel(){const all=pPeople();U.pSel=(U.pSel||[]).filter(u=>all.includes(u));return U.pSel}
+// Valitut pelaajat; jos ketään ei ole valittu, mukana ovat kaikki
+const pUsers=()=>{const s=pSel();return s.length?s:pPeople()};
+function pselHtml(){const all=pPeople(),sel=pSel(),rest=all.filter(u=>!sel.includes(u)),here=rest.filter(isHere);
+ return `<div class="psel"><span class="psl">Kenen listat</span>${sel.length?sel.map(u=>`<span class="ptag">${pnP(u,'sm')}<button data-act="punsel" data-u="${esc(u)}" aria-label="Poista ${esc(nick(u))} suodattimesta" title="Poista">×</button></span>`).join(''):'<span class="sm mute">Kaikki pelaajat</span>'}${rest.length?`<select id="padd" aria-label="Lisää pelaaja suodattimeen"><option value="">+ Lisää pelaaja</option>${rest.map(u=>`<option value="${esc(u)}">${esc(nick(u))}</option>`).join('')}</select>`:''}${here.length?`<button class="linkbtn" data-act="phere">+ Tänään mukana (${here.length})</button>`:''}${sel.length?'<button class="linkbtn" data-act="pclear">Tyhjennä</button>':''}</div>`}
+function wishMap(us){const W=new Map(),act=us||[...S.kartat.keys()].filter(isActive);
  for(const u of act)for(const g of wishes(u))if(!isFree(g.p)){if(!W.has(g.p))W.set(g.p,[]);W.get(g.p).push(u)}return W}
-function wishList(){const W=wishMap(),act=[...S.kartat.keys()].filter(isActive);
- if(U.wWho&&!act.includes(U.wWho))U.wWho='';
+function wishList(){const act=pUsers(),W=wishMap(act);
  const owned=myOwned(),cmp=gsorter((a,b)=>W.get(b).length-W.get(a).length||(saleOf(b)?1:0)-(saleOf(a)?1:0));
  const all=[...W].sort((a,b)=>cmp(a[0],b[0]));
- const L=all.filter(([p,w])=>plShow(p)&&(!U.notMine||!owned.has(p))&&(!U.onSale||saleOf(p))&&(!U.wWho||w.includes(U.wWho))&&qOk(p,U.wq));
- if(!all.length)return '<p class="mute">Toivelista on tyhjä. Kukaan ei ole vielä merkinnyt peliä toivelistalleen.</p>';
+ const L=all.filter(([p,w])=>plShow(p)&&(!U.notMine||!owned.has(p))&&(!U.onSale||saleOf(p))&&qOk(p,U.wq));
+ if(!all.length)return `<p class="mute">${pSel().length?'Valittujen pelaajien toivelistoilla ei ole pelejä.':'Toivelista on tyhjä. Kukaan ei ole vielä merkinnyt peliä toivelistalleen.'}</p>`;
  return filtNote(L.length,all.length,'wclear')+(L.length?`<div class="wlist">${L.map(([p,w])=>{const o=ownersOf(p,act);return `<div class="wrow" data-g="${p}">${gLink(p,thumb(p,'rt'))}<div><div class="g">${gLink(p,esc(gname(p)))}</div>${metaRow(pricePill(p),mchip(plText(p)))}${pplRow(w,'Toivelistalla')}${pplRow(o,'Omistaa')}</div></div>`}).join('')}</div>`:'<p class="mute">Yksikään toivelistan peli ei sovi valittuihin suodattimiin.</p>')}
-function wishHtml(){const W=wishMap(),act=[...S.kartat.keys()].filter(isActive),who=act.filter(u=>wishes(u).some(g=>!isFree(g.p))).sort(byNick);
- return `<p class="lead">Pelit, jotka joku haluaisi ostaa. Lisää omasi kartan Toivelista-laatikkoon.</p>`+(W.size?`<div class="toolbar"><label>Hae <input type="search" id="wq" value="${esc(U.wq||'')}" placeholder="Pelin nimi" maxlength="60" autocomplete="off"></label><label>Kenen <select id="wwho"><option value="">kaikkien</option>${who.map(u=>`<option value="${esc(u)}" ${U.wWho===u?'selected':''}>${esc(nick(u))}</option>`).join('')}</select></label>${plFilter()}${listTools()}${saleChk()}${namesToggle()}</div>`:'')+`<div id="wbox">${wishList()}</div>`}
+function wishHtml(){
+ return `<p class="lead">Pelit, jotka joku haluaisi ostaa. Lisää omasi kartan Toivelista-laatikkoon.</p><div class="toolbar">${pselHtml()}<label>Hae <input type="search" id="wq" value="${esc(U.wq||'')}" placeholder="Pelin nimi" maxlength="60" autocomplete="off"></label>${plFilter()}${listTools()}${saleChk()}</div><div id="wbox">${wishList()}</div>`}
 function kartatList(){const u=U.viewPerson;if(!u)return '<p class="sm mute">Valitse pelaaja nähdäksesi hänen karttansa.</p>';
  const owned=myOwned(),all=allOf(u),L=all.filter(g=>plShow(g.p)&&(!U.notMine||!owned.has(g.p))&&(!U.onSale||saleOf(g.p))&&qOk(g.p,U.kq));
  return `<div class="khead">${pn(u,'lg')}${streakBadge(u)}<button class="linkbtn" data-act="profile" data-u="${esc(u)}">Avaa profiili</button></div>`+filtNote(L.length,all.length,'kclear')+mapHtml(L,false,'u-'+u)}
@@ -1357,8 +1369,7 @@ function vPorukka(){
  const tabs=subTabs(wishMap().size,people.length);
  if(U.ptab==='toive')return `<h2>Porukan kartta</h2>${tabs}${wishHtml()}`;
  if(U.ptab==='kartat')return `<h2>Porukan kartta</h2>${tabs}${kartatHtml(people)}`;
- const nHere=people.filter(isHere).length,gf=U.groupFilter===null?nHere>=2:U.groupFilter;
- const ppl=(gf?people.filter(isHere):people).filter(u=>games(u).length);
+ const sel=pSel(),ppl=pUsers().filter(u=>games(u).length);
  const G=new Map();for(const u of ppl)for(const g of games(u)){if(!plShow(g.p))continue;if(!G.has(g.p))G.set(g.p,[]);G.get(g.p).push({u,c:g.c,own:!!g.own})}
  const owned=myOwned();
  const rows=[...G].filter(([p])=>!U.notMine||!owned.has(p)).map(([p,r])=>{const sc=r.reduce((s,x)=>s+CT[x.c].s,0),own=isFree(p)?r.length:r.filter(x=>x.own).length,int=r.filter(x=>x.c==='hot'||x.c==='ok').length;
@@ -1373,12 +1384,13 @@ function vPorukka(){
  return `<h2>Porukan kartta</h2>${tabs}${intro('Kaikkien pelifiiliskartat yhdessä: mitkä pelit sopivat porukalle ja mitä kannattaisi hankkia.','por','Miten lista muodostuu?',[
   'Porukan suosio laskee tasot yhteen: "Innostaa nyt" nostaa peliä eniten ja "Ei kiinnosta" laskee sitä.',
   'Parhaat ehdokkaat ovat pelejä, jotka kiinnostavat ainakin kahta.',
+  '"Kenen listat": lisää pelaajia, niin lista lasketaan vain heidän kartoistaan. Poista pelaaja rastista. Kun ketään ei ole valittu, mukana ovat kaikki.',
   'Pelit, jotka kaikki ovat arvioineet tasolle "Muiden mieliksi" tai "Ei kiinnosta", piilotetaan. Ne saa näkyviin listan lopusta.',
   '"Kaikille käy": jokainen on arvioinut pelin vähintään tasolle "Ihan ok".',
   '"Yhteisostoehdokas": peli on vähintään kahden toivelistalla.',
-  'Hinnat ja alennukset ovat Steamin Suomen hintoja, ja ne päivittyvät tunnin välein. Tietokoneella näet hinnan ja muiden tasot viemällä hiiren pelin päälle.'])}<div class="toolbar">${plFilter()}${listTools()}<label class="check"><input type="checkbox" id="gf" ${gf?'checked':''}> Vain tänään mukana olevat (${nHere})</label>${namesToggle()}</div>
+  'Hinnat ja alennukset ovat Steamin Suomen hintoja, ja ne päivittyvät tunnin välein. Tietokoneella näet hinnan ja muiden tasot viemällä hiiren pelin päälle.'])}<div class="toolbar">${pselHtml()}${plFilter()}${listTools()}</div>
  ${ppl.length?`<p style="margin:6px 0 0;font-weight:500">Parhaat ehdokkaat</p><div class="bcards">${top.length?top.map((r,i)=>bcard(r.p,`${r.int}/${ppl.length} kiinnostuu · omistaa ${r.own}/${r.r.length}`,`<span class="rank">${i+1}</span>`)).join(''):'<span class="mute sm">Ei vielä peliä, joka kiinnostaisi ainakin kahta.</span>'}</div>${rh||(U.notMine?'<p class="mute">Omistat jo kaikki listan pelit.</p>':'')}${lowN?`<p class="sm mute lowtoggle">${U.showLow?`Näytetään myös ${lowN} peliä, jotka kaikki ovat arvioineet tasolle "Muiden mieliksi" tai "Ei kiinnosta".`:`${lowN} peliä piilotettu, koska kaikki ovat arvioineet ne tasolle "Muiden mieliksi" tai "Ei kiinnosta".`} <button class="linkbtn" data-act="showlow">${U.showLow?'Piilota ne':'Näytä ne'}</button></p>`:''}`
-  :`<p class="mute">${gf?'Kukaan karttansa tehneistä ei ole merkinnyt olevansa tänään mukana.':'Kukaan ei ole vielä tehnyt karttaa.'}</p>`}
+  :`<p class="mute">${sel.length?'Valituilla pelaajilla ei ole pelejä tasolaatikoissa.':'Kukaan ei ole vielä tehnyt karttaa.'}</p>`}
 `}
 
 /* Historia */
@@ -1674,7 +1686,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(
   copy:copyMap,
   person:()=>{U.viewPerson=U.viewPerson===b.dataset.u?null:b.dataset.u;render(true)},
   ptab:()=>{U.ptab=b.dataset.k;render(true)},
-  wclear:()=>{U.wq='';U.wWho='';U.onSale=false;U.notMine=false;U.plN=null;try{localStorage.setItem('notmine','0')}catch(e){}render(true)},
+  punsel:()=>{U.pSel=pSel().filter(u=>u!==b.dataset.u);render(true)},
+  pclear:()=>{U.pSel=[];render(true)},
+  phere:()=>{const s=pSel();U.pSel=[...s,...pPeople().filter(u=>isHere(u)&&!s.includes(u))];render(true)},
+  wclear:()=>{U.wq='';U.pSel=[];U.onSale=false;U.notMine=false;U.plN=null;try{localStorage.setItem('notmine','0')}catch(e){}render(true)},
   kclear:()=>{U.kq='';U.onSale=false;U.notMine=false;U.plN=null;try{localStorage.setItem('notmine','0')}catch(e){}render(true)},
   histedit:()=>{U.histEdit=U.histEdit===id?null:id;PK.hist=undefined;render(true)},
   catedit:()=>{U.catEdit=U.catEdit===id?null:id;U.mergeFrom=null;render(true)},
@@ -1711,12 +1726,10 @@ document.addEventListener('change',e=>{const t=e.target;if(!S.ready)return;
    U.edit.a.q4a=box.filter(x=>x.checked).map(x=>x.value)}
   else U.edit.a[t.name]=t.value;
   const bq=$('#b-q4b');if(bq)bq.hidden=!irrList(U.edit.a).length;const r=$('#res');if(r)r.innerHTML=resHtml();return}
- if(t.id==='gf'){U.groupFilter=t.checked;render(true)}
  if(t.id==='gsort'){U.gsort=GSORT[t.value]?t.value:'suosio';try{localStorage.setItem('gsort',U.gsort)}catch(e){}render(true)}
  if(t.id==='onsale'){U.onSale=t.checked;render(true)}
- if(t.id==='wwho'){U.wWho=t.value;render(true)}
+ if(t.id==='padd'&&t.value){U.pSel=[...pSel(),t.value];render(true)}
  if(t.id==='notmine'){U.notMine=t.checked;try{localStorage.setItem('notmine',t.checked?'1':'0')}catch(e){}render(true)}
- if(t.id==='names'){U.names=t.checked;try{localStorage.setItem('nimet',t.checked?'1':'0')}catch(e){}render(true)}
  if(t.classList.contains('plsel')){U.plN=t.value?Number(t.value):null;U.plTouched=true;render(true)}
  if(t.id==='ownall'){U.ownAll=t.checked;render(true)}
  if(t.id==='aloitus'&&U.draft){U.draft.aloitus=kloOk(t.value)?t.value:''}
